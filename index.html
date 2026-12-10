@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<!--
+  FUTURE (GitHub Pages copy) — Gavin Duffy's phone app for following his
+  AI share desk, a FAKE-MONEY trial of short-term US share trades.
+  WHAT: one static page. It reads data.json (written by the daily desk run
+        after every run) and shows the balance in A$, the 3-month test
+        progress, a scorecard, the return chart vs SPY, holdings with their
+        exits, the money ideas, and the gates before any real money.
+  WHY:  Gavin asked for the app on GitHub (10 Dec 2026) so it opens fast from
+        his iPhone Home Screen without signing in to Claude.
+  DATA: data.json only. No sign-in, no cookies, no tracking, nothing sent
+        anywhere. The master record stays in the Claude "Paper trading desk".
+  RULE: data text is set with textContent only (never innerHTML).
+-->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Future · AI share desk (fake money)</title>
+<meta name="description" content="Gavin's progress app for a fake-money AI share-trading trial: balance in A$, results against SPY, holdings and the rules being tested.">
+<!-- Personal tracker: keep it out of search results (Gavin's choice can change this). -->
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0e1512">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Future">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:title" content="Future · AI share desk">
+<meta property="og:description" content="Fake-money AI share trial, tracked in A$.">
+<meta property="og:image" content="icon-512.png">
+<style>
+  /* ---- Colours and type: light by default, dark when the phone is dark ---- */
+  :root { --bg: #f4f6f5; --panel: #ffffff; --line: #e1e6e3; --fg: #15201b; --muted: #5d6b64;
+          --ok: #0f8a4a; --bad: #c0362c; --warn: #a86300; --accent: #0f8a4a; --grid: #e7ece9;
+          --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+          --serif: "Iowan Old Style", Georgia, serif; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0a0f0d; --panel: #121a16; --line: #22302a; --fg: #e9f2ec; --muted: #94a69c;
+            --ok: #5be49b; --bad: #ff7a7a; --warn: #f0b44c; --accent: #5be49b; --grid: #1d2823; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.45 var(--sans);
+         padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
+  .app { max-width: 720px; margin: 0 auto; display: grid; gap: 14px; }
+  .note { margin: 0; color: var(--muted); font-size: 13px; }
+  .good { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--warn); }
+
+  /* ---- Header ---- */
+  .bar { display: flex; align-items: center; gap: 10px; }
+  .logo { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; background: #0e1512; color: #5be49b; font: 24px/1 var(--serif); }
+  h1 { margin: 0; font: 400 26px/1.1 var(--serif); }
+  .sub { margin: 0; color: var(--muted); font-size: 13px; }
+  .pill { margin-left: auto; font-size: 12px; font-weight: 600; letter-spacing: .06em; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+
+  /* ---- Balance card: always dark, like a trading terminal ---- */
+  .hero { background: #0e1512; color: #e9f2ec; border-radius: 20px; padding: 18px; display: grid; gap: 6px; border: 1px solid #22302a; }  /* border keeps it distinct on a dark phone */
+  .hero .k, .hero .small { color: #9fb3a8; font-size: 13px; }
+  .hero .k { letter-spacing: .04em; }
+  .amt { font: 400 44px/1.05 var(--serif); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .hero .good { color: #5be49b; } .hero .bad { color: #ff7a7a; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; font-variant-numeric: tabular-nums; }
+  .chip { padding: 2px 9px; border-radius: 999px; background: rgba(255,255,255,.08); font-weight: 600; }
+  .tape { margin-top: 6px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.12); display: flex; gap: 14px; overflow-x: auto; font-size: 13px; white-space: nowrap; }
+  .tape b { margin-right: 4px; }
+
+  /* ---- Tabs: sticky, 44px tap targets ---- */
+  .tabs { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+  .tab { min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: 600 13px var(--sans); }
+  .tab[aria-selected="true"] { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .tab:focus-visible { outline: 2px solid var(--fg); }
+  .panel { display: grid; gap: 14px; }
+  .panel[hidden] { display: none; }
+
+  /* ---- Cards, tiles, timeline ---- */
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: grid; gap: 8px; min-width: 0; }
+  h2 { margin: 0; font-size: 17px; font-weight: 600; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: grid; gap: 4px; min-width: 0; }
+  .label { color: var(--muted); font-size: 13px; }
+  .big { font: 400 26px/1.15 var(--serif); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .track { position: relative; height: 10px; border-radius: 5px; background: var(--grid); margin: 6px 0 2px; }
+  .fill { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--accent); width: 0; }
+  .pin { position: absolute; top: -4px; left: 34.4%; width: 2px; height: 18px; background: var(--muted); }  /* 9 Jan = day 31 of 90 */
+  .stops { display: grid; grid-template-columns: 1fr 1fr 1fr; font-size: 13px; color: var(--muted); }
+  .stops span:nth-child(2) { text-align: center; } .stops span:nth-child(3) { text-align: right; }
+
+  /* ---- Chart ---- */
+  .legend { display: flex; gap: 14px; font-size: 13px; color: var(--muted); }
+  .key { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  .chart { min-height: 0; }   /* the svg sets its own height; a one-day message needs no tall box */
+  .chart svg { display: block; width: 100%; height: 220px; }
+  .chart text { fill: var(--muted); font-size: 11px; }
+
+  /* ---- Holdings table scrolls sideways inside its card ---- */
+  .wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; }
+  .n { text-align: right; font-variant-numeric: tabular-nums; }
+  .text { margin: 0; white-space: pre-wrap; }
+  .idea { border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: grid; gap: 4px; }
+  .idea h3 { margin: 0; font-size: 15px; }
+  .idea p { margin: 0; font-size: 13px; }
+  .tag { justify-self: start; font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; }
+  a { color: inherit; }
+  ul.gates { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+  .err { border-left: 3px solid var(--warn); padding-left: 8px; }
+</style>
+</head>
+<body>
+<main class="app">
+  <!-- ============ HEADER ============ -->
+  <header class="bar">
+    <span class="logo" aria-hidden="true">F</span>
+    <div><h1>Future</h1><p class="sub">AI share desk · fake money · A$</p></div>
+    <span class="pill" title="Real money is off">PAPER</span>
+  </header>
+
+  <!-- ============ BALANCE CARD ============ -->
+  <section class="hero" aria-label="Trial balance">
+    <span class="k">TRIAL VALUE</span>
+    <span class="amt" id="amt">—</span>
+    <div class="row">
+      <span class="chip" id="tpct">—</span>
+      <span>vs SPY <b id="vs">—</b></span>
+      <span class="small">SPY alone <span id="spct">—</span></span>
+    </div>
+    <span class="small"><span id="usd">—</span> · rate <span id="rate">—</span></span>
+    <div class="tape" id="tape" aria-label="Holdings today"></div>
+  </section>
+  <p class="note" id="lede">Loading…</p>
+
+  <!-- ============ TABS ============ -->
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button class="tab" role="tab" type="button" data-tab="overview" aria-selected="true">Overview</button>
+    <button class="tab" role="tab" type="button" data-tab="holdings" aria-selected="false">Holdings</button>
+    <button class="tab" role="tab" type="button" data-tab="ideas" aria-selected="false">Ideas</button>
+    <button class="tab" role="tab" type="button" data-tab="golive" aria-selected="false">Go live</button>
+  </nav>
+
+  <!-- ============ TAB 1: OVERVIEW ============ -->
+  <section class="panel" id="overview" role="tabpanel">
+    <div class="card">
+      <h2>3-month test</h2>
+      <p class="note">Trading day <b id="day">—</b> of about 63. The verdict on whether news-driven picks beat holding SPY comes at the end, not before.</p>
+      <div class="track" role="img" aria-label="Test timeline 9 Dec 2026 to 9 Mar 2027"><div class="fill" id="fill"></div><div class="pin"></div></div>
+      <div class="stops"><span>Start 9 Dec</span><span>Check 9 Jan</span><span>Verdict 9 Mar</span></div>
+    </div>
+    <div class="tiles">
+      <div class="tile"><span class="label">Closed trades won</span><span class="big" id="winrate">—</span><span class="label"><b id="wins">—</b> of <b id="closed">—</b> closed</span></div>
+      <div class="tile"><span class="label">Fees paid</span><span class="big" id="fees">—</span><span class="label">over <b id="fills">—</b> fills</span></div>
+      <div class="tile"><span class="label">Drop from peak</span><span class="big" id="dd">—</span><span class="label">Stops all at 35%</span></div>
+      <div class="tile"><span class="label">Cash not invested</span><span class="big" id="cash">—</span><span class="label">3 slots max</span></div>
+    </div>
+    <div class="card">
+      <h2>Return since start in A$</h2>
+      <div class="legend"><span><i class="key" style="background: var(--accent)"></i>AI trial</span><span><i class="key" style="background: var(--muted)"></i>Hold SPY</span></div>
+      <div class="chart" id="chart"></div>
+    </div>
+    <div class="card">
+      <h2>Latest call from the desk</h2>
+      <p class="text" id="brief">—</p>
+      <details><summary>Looking ahead</summary><p class="text" id="outlook">—</p></details>
+    </div>
+  </section>
+
+  <!-- ============ TAB 2: HOLDINGS ============ -->
+  <section class="panel" id="holdings" role="tabpanel" hidden>
+    <div class="card">
+      <h2>Holdings and their exits</h2>
+      <p class="note">Sold at a close 10% under cost (stop) or 25% over (take-profit), below the 10-day average, or after 20 trading days. Share prices US$; gain/loss A$.</p>
+      <div class="wrap">
+        <table>
+          <thead><tr><th>Stock</th><th>News</th><th class="n">Cost US$</th><th class="n">Last US$</th><th class="n">Gain/loss A$</th><th class="n">Stop US$</th><th class="n">Target US$</th></tr></thead>
+          <tbody id="pos"></tbody>
+        </table>
+      </div>
+      <p class="note" id="pending">—</p>
+    </div>
+  </section>
+
+  <!-- ============ TAB 3: IDEAS ============ -->
+  <section class="panel" id="ideas" role="tabpanel" hidden>
+    <div class="card">
+      <h2>Ideas to make it earn more</h2>
+      <p class="note">"Live" ideas are in engine v5 since 10 Dec 2026; the 3-month test is their test.</p>
+      <div id="idealist" style="display: grid; gap: 10px"></div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 4: GO LIVE ============ -->
+  <section class="panel" id="golive" role="tabpanel" hidden>
+    <div class="card">
+      <h2>Going live with real money</h2>
+      <p class="note">Real money stays OFF until every box is ticked and Gavin says "go live with A$&lt;amount&gt;" in a chat with Claude.</p>
+      <ul class="gates">
+        <li id="g1">—</li><li id="g2">—</li><li id="g3">—</li>
+        <li>☐ A share broker that Claude can reach is connected.</li>
+        <li>☐ Gavin picks a real budget he can afford to lose, kept small next to an index-fund core.</li>
+        <li>☐ For the first month, Claude places no real order without Gavin's "yes" to that order.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <details><summary>How this app stays current</summary>
+        <ul>
+          <li>The desk runs each US trading day at 10:41am New York (1:41am Brisbane) and updates data.json here.</li>
+          <li>A$ = US$ ÷ that run's AUD/USD rate (EODHD); before the first v5 run the 9 Dec set-up rate 0.65768. Return % is in A$ against US$1,000 = A$1,520.50.</li>
+          <li>Each trade costs US$3 brokerage + 0.5% currency fee. SPY = the same US$1,000 bought at the first fill and never touched.</li>
+          <li>Fake money only. Model output, not financial advice.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+</main>
+
+<script>
+/* =================================================================
+   FIXED REFERENCES — Gavin's approved test settings (9–10 Dec 2026)
+   ================================================================= */
+const START_USD = 1000, START_RATE = 0.65768;          // US$1,000 at 0.65768 US$ per A$1
+const TEST_START = '2026-12-09', VERDICT = '2027-03-09', STALE_DAYS = 4;
+const NEWS = {earnings_guidance: 'Earnings + raised guidance', earnings_beat: 'Earnings beat', biotech: 'Biotech news',
+              upgrade: 'Upgrade', deal: 'Deal', contract: 'Contract', macro: 'Economy', other: 'Other', none: 'No news', untagged: 'Not tagged'};
+
+/* =================================================================
+   HELPERS — formatting; data text only ever goes in via textContent
+   ================================================================= */
+const $ = (id) => document.getElementById(id);
+const bad = (v) => v == null || v === '' || !isFinite(+v);
+const n2 = (v) => Math.abs(+v).toLocaleString('en-AU', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const aud = (v) => bad(v) ? '—' : (+v < 0 ? '−A$' : 'A$') + n2(v);
+const usd = (v) => bad(v) ? '—' : (+v < 0 ? '−US$' : 'US$') + n2(v);
+const sgn = (v) => bad(v) ? '—' : (+v >= 0 ? '+A$' : '−A$') + n2(v);
+const pct = (v) => { if (bad(v)) return '—'; const r = Math.round(+v * 100) / 100; return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r).toFixed(2) + '%'; };
+const day = (s) => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };   // local date, not UTC
+const fmtDate = (s) => s ? day(s).toLocaleDateString('en-AU', {day: 'numeric', month: 'short', year: 'numeric'}) : '—';
+const set = (id, text, toneVal) => { const el = $(id); el.textContent = text; el.classList.remove('good', 'bad');
+  if (toneVal != null && isFinite(toneVal) && toneVal !== 0) el.classList.add(toneVal > 0 ? 'good' : 'bad'); return el; };
+const r2 = (v) => Math.round(v * 100) / 100;
+const rateOf = (row) => +((row || {}).audusd) > 0 ? +row.audusd : START_RATE;
+
+/* =================================================================
+   DRAW — everything from one data.json object
+   ================================================================= */
+function draw(D) {
+  const s = D.status || {}, rate = rateOf(s), startAud = START_USD / START_RATE;
+  const eA = +s.equity / rate, bA = +s.benchmark / rate;
+  const trades = D.trades || [], positions = D.positions || [];
+
+  // Balance card
+  set('amt', aud(eA));
+  set('tpct', pct((eA / startAud - 1) * 100), eA - startAud);
+  set('vs', sgn(eA - bA), eA - bA);
+  set('spct', pct((bA / startAud - 1) * 100));
+  set('usd', usd(s.equity));
+  set('rate', `${rate.toFixed(4)} US$ per A$1${+s.audusd > 0 ? '' : ' (set-up rate)'}`);
+
+  // Ticker strip: each holding vs its cost (cost includes fees)
+  const tape = $('tape'); tape.replaceChildren();
+  if (!positions.length) { const x = document.createElement('span'); x.className = 'small'; x.textContent = 'No holdings yet'; tape.append(x); }
+  for (const p of positions) {
+    const it = document.createElement('span'), b = document.createElement('b'), v = document.createElement('span');
+    b.textContent = p.ticker; const ch = +p.avg_cost > 0 && !bad(p.close) ? (+p.close / +p.avg_cost - 1) * 100 : null;
+    v.textContent = pct(ch); if (ch) v.className = ch > 0 ? 'good' : 'bad'; it.append(b, v); tape.append(it);
+  }
+
+  // Headline sentence + freshness
+  const g = eA - bA, where = g > 0.005 ? `ahead of simply holding SPY by ${aud(g)}` : g < -0.005 ? `behind simply holding SPY by ${aud(-g)}` : 'level with simply holding SPY';
+  const age = s.last_run ? Math.floor((Date.now() - day(s.last_run)) / 86400000) : null;
+  const lede = set('lede', `Trading day ${s.days ?? '—'} of about 63: the AI trial is ${where}${s.kill_switch ? '. Kill switch ON, no new buys.' : '.'} Last desk run ${fmtDate(s.last_run)} (US date)` + (age > STALE_DAYS ? ` — ${age} days ago, check the desk.` : '.'));
+  lede.classList.toggle('err', age > STALE_DAYS);
+
+  // Test progress
+  set('day', String(s.days ?? '—'));
+  $('fill').style.width = (Math.max(0, Math.min(1, (Date.now() - day(TEST_START)) / (day(VERDICT) - day(TEST_START)))) * 100).toFixed(1) + '%';
+
+  // Scorecard (fees: logged fee, else the desk's US$3)
+  const sells = trades.filter((t) => t.side === 'sell' && !bad(t.pnl)), wins = sells.filter((t) => +t.pnl > 0).length;
+  const fees = trades.reduce((a, t) => a + (bad(t.fee) ? 3 : +t.fee), 0);
+  set('winrate', sells.length ? Math.round(wins / sells.length * 100) + '%' : 'None yet');
+  set('wins', String(wins)); set('closed', String(sells.length));
+  set('fees', aud(fees / rate)); set('fills', String(trades.length));
+  const ddEl = set('dd', bad(s.drawdown_pct) ? '—' : (+s.drawdown_pct).toFixed(1) + '%');
+  ddEl.classList.toggle('warn', +s.drawdown_pct >= 15 && +s.drawdown_pct < 25); ddEl.classList.toggle('bad', +s.drawdown_pct >= 25);
+  set('cash', aud(+s.cash / rate));
+
+  drawChart(D.snapshots || [], startAud);
+
+  // Latest call
+  set('brief', s.brief || '—');
+  set('outlook', (D.briefing || {}).outlook || '—');
+
+  // Holdings
+  const tb = $('pos'); tb.replaceChildren();
+  const td = (tr, text, cls) => { const c = document.createElement('td'); c.textContent = text; if (cls) c.className = cls; tr.append(c); return c; };
+  if (!positions.length) { const tr = document.createElement('tr'); const c = td(tr, 'No holdings recorded yet.'); c.colSpan = 7; tb.append(tr); }
+  for (const p of positions) {
+    const tr = document.createElement('tr'), cost = +p.avg_cost;
+    td(tr, p.ticker); td(tr, NEWS[p.catalyst] || String(p.catalyst || 'Not tagged'));
+    td(tr, bad(p.avg_cost) ? '—' : n2(cost), 'n'); td(tr, bad(p.close) ? '—' : n2(p.close), 'n');
+    const pl = bad(p.pnl) ? null : +p.pnl / rate; const c = td(tr, sgn(pl), 'n'); if (pl) c.classList.add(pl > 0 ? 'good' : 'bad');
+    td(tr, cost > 0 ? n2(cost * 0.90) : '—', 'n'); td(tr, cost > 0 ? n2(cost * 1.25) : '—', 'n');
+    tb.append(tr);
+  }
+  set('pending', s.pending ? 'Queued at the last run: ' + s.pending : 'Nothing queued at the last run.');
+
+  // Ideas (links only if https://)
+  const list = $('idealist'); list.replaceChildren();
+  for (const r of [...(D.ideas || [])].sort((a, b) => (+a.order || 0) - (+b.order || 0))) {
+    const box = document.createElement('article'); box.className = 'idea';
+    const h = document.createElement('h3'); h.textContent = r.title || '';
+    const t = document.createElement('span'); t.className = 'tag ' + ({Live: 'good', 'Needs your OK': 'warn', 'Test first': 'warn'}[r.status] || ''); t.textContent = r.status || '';
+    box.append(h, t);
+    for (const [lab, k] of [['What', 'what'], ['Why', 'evidence'], ['Test', 'test']]) {
+      if (!r[k]) continue; const p = document.createElement('p'), b = document.createElement('b');
+      b.textContent = lab + ': '; p.append(b, document.createTextNode(String(r[k]))); box.append(p);
+    }
+    if (/^https:\/\//.test(String(r.source_url || ''))) {
+      const p = document.createElement('p'), a = document.createElement('a'); a.href = r.source_url; a.rel = 'noopener'; a.target = '_blank';
+      a.textContent = 'Source: ' + (r.source_title || r.source_url); p.append(a); box.append(p);
+    }
+    list.append(box);
+  }
+
+  // Go-live gates the data can tick
+  const gate = (id, ok, text) => set(id, (ok ? '☑ ' : '☐ ') + text, ok ? 1 : null);
+  gate('g1', +s.days >= 63, `The 3-month test is finished (now day ${s.days ?? '—'} of about 63).`);
+  gate('g2', sells.length >= 20, `At least 20 closed trades (now ${sells.length}).`);
+  gate('g3', g > 0, `Ahead of simply holding SPY after every fee (now ${sgn(g)}).`);
+}
+
+/* =================================================================
+   CHART — % return in A$ per trading day, plain SVG, no library
+   ================================================================= */
+function drawChart(snaps, startAud) {
+  const el = $('chart'); el.replaceChildren();
+  const rows = snaps.map((r) => ({date: String(r.date).slice(0, 10),
+    t: (+r.equity / rateOf(r) / startAud - 1) * 100, b: (+r.benchmark / rateOf(r) / startAud - 1) * 100}))
+    .filter((r) => isFinite(r.t) && isFinite(r.b)).sort((a, b) => a.date < b.date ? -1 : 1);
+  if (rows.length < 2) { const p = document.createElement('p'); p.className = 'note';
+    p.textContent = rows.length ? `One day so far (${fmtDate(rows[0].date)}): trial ${pct(rows[0].t)}, SPY ${pct(rows[0].b)}. Lines start after two trading days.` : 'The first point appears after the first run.';
+    el.append(p); return; }
+  const W = el.clientWidth || 340, H = 220, L = 44, R = 10, T = 10, B = 24, NS = 'http://www.w3.org/2000/svg';
+  const lo = Math.min(0, ...rows.map((r) => Math.min(r.t, r.b))), hi = Math.max(0, ...rows.map((r) => Math.max(r.t, r.b)));
+  const pad = Math.max(0.5, (hi - lo) * 0.15), y0 = lo - pad, y1 = hi + pad;
+  const x = (i) => L + (W - L - R) * (rows.length === 1 ? 0.5 : i / (rows.length - 1));   // even spacing per trading day
+  const y = (v) => T + (H - T - B) * (1 - (v - y0) / (y1 - y0));
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', `Return since start: trial ${pct(rows.at(-1).t)}, SPY ${pct(rows.at(-1).b)}`);
+  const add = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text) e.textContent = text; svg.append(e); return e; };
+  for (let k = 0; k <= 4; k++) { const v = y0 + (y1 - y0) * k / 4;
+    add('line', {x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: 'var(--grid)'}); add('text', {x: L - 6, y: y(v) + 4, 'text-anchor': 'end'}, v.toFixed(1) + '%'); }
+  add('line', {x1: L, x2: W - R, y1: y(0), y2: y(0), stroke: 'var(--muted)', 'stroke-width': 0.6});
+  [0, rows.length - 1].forEach((i) => add('text', {x: x(i), y: H - 6, 'text-anchor': i ? 'end' : 'start'}, day(rows[i].date).toLocaleDateString('en-AU', {day: 'numeric', month: 'short'})));
+  const path = (k) => rows.map((r, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(r[k]).toFixed(1)).join(' ');
+  add('path', {d: path('b'), fill: 'none', stroke: 'var(--muted)', 'stroke-width': 2, 'stroke-dasharray': '5 4'});
+  add('path', {d: path('t'), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2.5});
+  el.append(svg);
+}
+
+/* =================================================================
+   TABS — remembers the open tab in the address (#holdings etc.)
+   ================================================================= */
+const tabs = [...document.querySelectorAll('.tab')], panels = [...document.querySelectorAll('.panel')];
+function show(name) {
+  if (!panels.some((p) => p.id === name)) name = 'overview';
+  tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
+  panels.forEach((p) => { p.hidden = p.id !== name; });
+  // '#tab-…' matches no element id, so the phone never jumps to an anchor; Overview keeps a clean address.
+  history.replaceState(null, '', name === 'overview' ? location.pathname : '#tab-' + name);
+  if (name === 'overview' && window.__D) drawChart(window.__D.snapshots || [], START_USD / START_RATE);   // width may have changed
+}
+tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.tab)));
+show(location.hash.replace(/^#(tab-)?/, '') || 'overview');
+
+/* =================================================================
+   LOAD — data.json, never from cache (the run updates it daily)
+   ================================================================= */
+fetch('data.json?t=' + Date.now(), {cache: 'no-store'})
+  .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+  .then((D) => { window.__D = D; draw(D); })
+  .catch((e) => { const l = set('lede', 'Could not load the desk data (' + e.message + '). Pull down to refresh, or open the Paper trading desk in Claude.'); l.classList.add('err'); });
+</script>
+</body>
+</html>

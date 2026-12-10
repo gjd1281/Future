@@ -1,0 +1,100 @@
+{
+ "generated": "2026-12-10T16:30:00+10:00",
+ "note": "Seed copy of the 9 Dec desk data. The daily desk run rewrites this file after every run.",
+ "status": {
+  "benchmark": 1000,
+  "brief": "Stocks (fake): engine rebuilt after its file was lost, then run. 3 buys queued for 9 Dec close: NAVN (rev +40%), SNPS (beat, big guide), DNTH (Ph2 win), ~US$330 each. US$1,000.00 vs SPY US$1,000.00. Fees US$0.",
+  "cash": 1000,
+  "days": 1,
+  "drawdown_pct": 0,
+  "equity": 1000,
+  "kill_switch": false,
+  "last_run": "2026-12-09",
+  "pending": "BUY 9.499 NAVN ~US$34.39 (est US$330.00 incl fee); BUY 0.7303 SNPS ~US$447.29 (est US$329.98); BUY 3.4616 DNTH ~US$94.37 (est US$330.00). All fill at the 9 Dec close.",
+  "positions": 0
+ },
+ "snapshots": [
+  {
+   "benchmark": 1000,
+   "cash": 1000,
+   "date": "2026-12-08",
+   "drawdown_pct": 0,
+   "equity": 1000,
+   "positions": 0
+  }
+ ],
+ "positions": [],
+ "trades": [],
+ "briefing": {
+  "date": "2026-12-09",
+  "outlook": "Today Wed 9 Dec: Fed decision 2:00pm New York (5:00am Thu Brisbane), Chair Warsh press conference after; a hike is expected, a surprise either way would move everything - our buys fill at the 4:00pm close AFTER this. Broadcom and Adobe report after the close (around 7am Thu Brisbane) - Broadcom matters for chip/design-software names like SNPS. Nvidia's delayed quarterly filing is due. Thu 10 Dec 8:30am New York (11:30pm Thu Brisbane): November CPI inflation - a hot number would hit growth stocks like NAVN. Next desk run: Thu 10 Dec 10:41am New York (1:41am Fri Brisbane). What would make me sell early: a close below the 10-day average (from the 11 Dec run), the AI score dropping to -0.3 or lower (e.g. a guidance walk-back, a DNTH safety issue), a close 10% under cost (stop) or 25% over (take-profit). Buying next: nothing - all 3 slots and almost all cash (~US$10 left) are used until something is sold."
+ },
+ "ideas": [
+  {
+   "id": "stagger-buys",
+   "order": 1,
+   "title": "Don't spend it all on one day",
+   "status": "Live",
+   "what": "Cap new buys at 2 a day and keep one slot (about a third of the cash) free for the next day's news."
+  },
+  {
+   "id": "earnings-only",
+   "order": 2,
+   "title": "Only chase earnings beats",
+   "status": "Live",
+   "what": "Buy only movers whose news is an earnings beat; beats with raised guidance are tagged separately so we can see if the raise is what pays.",
+   "source_title": "UCLA Anderson Review: Is post-earnings announcement drift a thing again?",
+   "source_url": "https://anderson-review.ucla.edu/is-post-earnings-announcement-drift-a-thing-again"
+  },
+  {
+   "id": "near-52wk-high",
+   "order": 3,
+   "title": "Prefer gappers near their 52-week high",
+   "status": "Live",
+   "what": "Shares within 5% of their 52-week high are looked at first.",
+   "source_title": "George & Hwang (2004), The 52-Week High and Momentum Investing",
+   "source_url": "https://alphaarchitect.com/2014/11/the-secret-to-momentum-is-the-52-week-high"
+  },
+  {
+   "id": "risk-sizing",
+   "order": 4,
+   "title": "Size each buy by its risk, not a flat third",
+   "status": "Live",
+   "what": "Size = 3% of the account divided by the bigger of the 10% stop and 2 x the share's normal daily swing (ATR), never above 33%."
+  },
+  {
+   "id": "fx-cost",
+   "order": 5,
+   "title": "Charge the currency conversion too",
+   "status": "Live",
+   "what": "0.5% on every buy and sale, and once on the SPY yardstick, so results match Australian dollars.",
+   "source_title": "CMC Invest: how the FX fee is worked out",
+   "source_url": "https://www.cmcinvest.com/en-gb/commitment"
+  },
+  {
+   "id": "catalyst-log",
+   "order": 6,
+   "title": "Log what kind of news each trade was",
+   "status": "Live",
+   "what": "Every trade carries its news tag so wins and losses can be split by kind of news after 20+ closed trades."
+  },
+  {
+   "id": "broker-choice",
+   "order": 7,
+   "title": "If it goes real: pick the broker first",
+   "status": "For real money",
+   "what": "Choose the broker on US brokerage and FX cost; fees, not picks, decide results at US$1,000.",
+   "source_title": "Finder: how to buy US stocks from Australia (2026)",
+   "source_url": "https://www.finder.com.au/buy-moderna-shares"
+  },
+  {
+   "id": "core-satellite",
+   "order": 8,
+   "title": "Real money: index core, desk as a small satellite",
+   "status": "For real money",
+   "what": "Keep most savings in a plain index fund and give the desk a small slice you can afford to lose.",
+   "source_title": "Barber & Odean (2000), Trading Is Hazardous to Your Wealth",
+   "source_url": "https://faculty.haas.berkeley.edu/odean/Papers%20current%20versions/Individual_Investor_Performance_Final.pdf"
+  }
+ ]
+}
