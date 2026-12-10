@@ -1,17 +1,23 @@
 {
- "generated": "2026-12-10T16:30:00+10:00",
- "note": "Seed copy of the 9 Dec desk data. The daily desk run rewrites this file after every run.",
+ "generated": "2026-12-10T10:42:28-05:00",
  "status": {
-  "benchmark": 1000,
-  "brief": "Stocks (fake): engine rebuilt after its file was lost, then run. 3 buys queued for 9 Dec close: NAVN (rev +40%), SNPS (beat, big guide), DNTH (Ph2 win), ~US$330 each. US$1,000.00 vs SPY US$1,000.00. Fees US$0.",
-  "cash": 1000,
-  "days": 1,
-  "drawdown_pct": 0,
-  "equity": 1000,
+  "date": "2026-12-09",
+  "equity": 985.09,
+  "cash": 0.01,
+  "benchmark": 995.0,
+  "drawdown_pct": 1.49,
+  "positions": 3,
+  "audusd": 0.65411,
+  "equity_aud": 1505.99,
+  "benchmark_aud": 1521.15,
+  "start_aud": 1520.5,
+  "days": 2,
+  "last_run": "2026-12-10",
   "kill_switch": false,
-  "last_run": "2026-12-09",
-  "pending": "BUY 9.499 NAVN ~US$34.39 (est US$330.00 incl fee); BUY 0.7303 SNPS ~US$447.29 (est US$329.98); BUY 3.4616 DNTH ~US$94.37 (est US$330.00). All fill at the 9 Dec close.",
-  "positions": 0
+  "pending": "None",
+  "brief": "Stocks (fake, 9 Dec close): A$1,505.99 (US$985.09) vs SPY A$1,521.15 — behind A$15.16. Bought NAVN, SNPS, DNTH. No new trades (cash spent). Fees to date A$21.30. Engine restored from GitHub.",
+  "money_line": "Cash A$0.02 (US$0.01) | shares A$1,505.97 | total A$1,505.99 (US$985.09) | fees today A$21.30 | to date A$21.30 (US$13.93)",
+  "fees_to_date": 13.93
  },
  "snapshots": [
   {
@@ -21,13 +27,99 @@
    "drawdown_pct": 0,
    "equity": 1000,
    "positions": 0
+  },
+  {
+   "date": "2026-12-09",
+   "equity": 985.09,
+   "cash": 0.01,
+   "benchmark": 995.0,
+   "drawdown_pct": 1.49,
+   "positions": 3,
+   "audusd": 0.65411,
+   "equity_aud": 1505.99,
+   "benchmark_aud": 1521.15,
+   "start_aud": 1520.5
   }
  ],
- "positions": [],
- "trades": [],
+ "positions": [
+  {
+   "ticker": "NAVN",
+   "qty": 9.499,
+   "avg_cost": 34.359,
+   "close": 33.84,
+   "value": 321.45,
+   "pnl": -4.93,
+   "catalyst": "earnings_guidance"
+  },
+  {
+   "ticker": "SNPS",
+   "qty": 0.7303,
+   "avg_cost": 464.1842,
+   "close": 457.33,
+   "value": 333.99,
+   "pnl": -5.01,
+   "catalyst": "earnings_guidance"
+  },
+  {
+   "ticker": "DNTH",
+   "qty": 3.3606,
+   "avg_cost": 99.5717,
+   "close": 98.09,
+   "value": 329.64,
+   "pnl": -4.98,
+   "catalyst": "biotech"
+  }
+ ],
+ "trades": [
+  {
+   "id": "T0001",
+   "date": "2026-12-09",
+   "ticker": "NAVN",
+   "side": "buy",
+   "qty": 9.499,
+   "price": 33.8738,
+   "brokerage": 3,
+   "fx_fee": 1.61,
+   "fee": 4.61,
+   "value": 321.77,
+   "reason": "Q3 rev +40% to $273M, FY27 outlook raised, FY28 growth mid-30s% (co. release 4:05pm ET 8 Dec; StockTitan 9 Dec)",
+   "order_id": "O0001",
+   "catalyst": "earnings_guidance"
+  },
+  {
+   "id": "T0002",
+   "date": "2026-12-09",
+   "ticker": "SNPS",
+   "side": "buy",
+   "qty": 0.7303,
+   "price": 457.7873,
+   "brokerage": 3,
+   "fx_fee": 1.67,
+   "fee": 4.67,
+   "value": 334.32,
+   "reason": "Record Q4 rev $2.61B beat; Q1 EPS guide $5.24-5.30 vs $4.50 est; backlog ~$14B (release 8 Dec; Swingfolio 9 Dec)",
+   "order_id": "O0002",
+   "catalyst": "earnings_guidance"
+  },
+  {
+   "id": "T0003",
+   "date": "2026-12-09",
+   "ticker": "DNTH",
+   "side": "buy",
+   "qty": 3.3606,
+   "price": 98.1881,
+   "brokerage": 3,
+   "fx_fee": 1.65,
+   "fee": 4.65,
+   "value": 329.97,
+   "reason": "Positive Ph2 MoMeNtum data, stat-sig grip strength, no serious AEs (release 7am ET 9 Dec; Benzinga). Gap fading from +30% pre",
+   "order_id": "O0003",
+   "catalyst": "biotech"
+  }
+ ],
  "briefing": {
-  "date": "2026-12-09",
-  "outlook": "Today Wed 9 Dec: Fed decision 2:00pm New York (5:00am Thu Brisbane), Chair Warsh press conference after; a hike is expected, a surprise either way would move everything - our buys fill at the 4:00pm close AFTER this. Broadcom and Adobe report after the close (around 7am Thu Brisbane) - Broadcom matters for chip/design-software names like SNPS. Nvidia's delayed quarterly filing is due. Thu 10 Dec 8:30am New York (11:30pm Thu Brisbane): November CPI inflation - a hot number would hit growth stocks like NAVN. Next desk run: Thu 10 Dec 10:41am New York (1:41am Fri Brisbane). What would make me sell early: a close below the 10-day average (from the 11 Dec run), the AI score dropping to -0.3 or lower (e.g. a guidance walk-back, a DNTH safety issue), a close 10% under cost (stop) or 25% over (take-profit). Buying next: nothing - all 3 slots and almost all cash (~US$10 left) are used until something is sold."
+  "date": "2026-12-10",
+  "outlook": "Tonight after the close (Thu 10 Dec, about 4:05pm New York = 7:05am Fri Brisbane): Costco, RH, Planet Labs, Stitch Fix and Mitek report (Earnings Whispers). Any beat-and-raise there is a Friday idea, but the desk has no cash.\nRisks to holdings: chip/AI-funding worry (Nscale pause, Nvidia 10-Q and CEO congressional hearing - Yahoo Finance 10 Dec) can hit SNPS; more Fed hike talk can hit fast-growth names like NAVN.\nFri 11 Dec: session 9:30am-4:00pm New York = 12:30am-7:00am Sat Brisbane. I did not confirm Friday's economic calendar this run.\nWhat would make me sell early: a close under the 10-day average now the 1-day minimum hold has passed (roughly NAVN US$29.50, SNPS US$422.53, DNTH US$92.52 - DNTH is closest at about US$94.21 live), the -10% stop, or a score of -0.3 or lower on fresh bad news.\nWhat I'd buy next: only once cash frees up - a fresh earnings beat or beat-and-raise moving +5% to +25% and above its 10-day average."
  },
  "ideas": [
   {
