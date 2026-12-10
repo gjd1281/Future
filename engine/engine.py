@@ -1,5 +1,5 @@
 # =============================================================================
-# paper_desk_us/engine.py  —  US SHORT-TERM MOVERS PAPER DESK, engine v5.0
+# paper_desk_us/engine.py  —  US SHORT-TERM MOVERS PAPER DESK, engine v5.0.2
 # -----------------------------------------------------------------------------
 # WHAT: the rules engine for Gavin Duffy's FAKE-MONEY US share trial
 #       (US$1,000 start, 9 Dec 2026, 3-month test). It never talks to a broker.
@@ -21,6 +21,11 @@
 #                    expected swing (atr_mult x ATR14%), capped at 33%.
 #   Also new: the AUD/USD rate is fetched each run and stored on snapshots so
 #   the Future page can show A$ values.
+#   v5.0.2 (10 Dec 2026, Gavin: "Put in the $100 holding"): CASH RESERVE -
+#                    new buys may only use cash above config cash_reserve
+#                    (US$100), both when queued and when they fill, so a
+#                    fresh earnings idea can still be afforded. Holdings,
+#                    sells and sizes are untouched.
 #
 # RULES (all read from state["config"]):
 #   BUY   catalyst on the buy list, today's move +5% to +25% (live vs previous
@@ -48,13 +53,14 @@ import datetime as dt
 from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor
 
-ENGINE_VERSION = "5.0.1"
+ENGINE_VERSION = "5.0.2"
 NY = ZoneInfo("America/New_York")
 
 # Config keys added in v5, with their defaults. migrate_config() adds any that
 # a v4 state is missing, and sets the v5 buy cap, without touching other keys.
 V5_DEFAULTS = {
     "fx_fee_pct": 0.005,                                   # 0.5% per conversion
+    "cash_reserve": 100,                                   # v5.0.2: US$ kept back from new buys
     "buy_catalysts": ["earnings_guidance", "earnings_beat"],
     "risk_per_trade_pct": 0.03,                            # 3% of equity per idea...
     "atr_mult": 2.0,                                       # ...against a 2 x ATR14 swing
@@ -410,8 +416,9 @@ def _fill_pass(state, bars, asof, events, only_open=False):
         else:
             px = px_raw * (1 + slip)
             qty = o["qty"]
-            if qty * px * (1 + fx) + brok > state["cash"]:      # shrink to the cash we have
-                qty = _floor_step((state["cash"] - brok) / (px * (1 + fx)), cfg["qty_step"])
+            spendable = state["cash"] - cfg.get("cash_reserve", 0)   # v5.0.2: keep the reserve at fill too
+            if qty * px * (1 + fx) + brok > spendable:          # shrink to the cash we can spend
+                qty = _floor_step((spendable - brok) / (px * (1 + fx)), cfg["qty_step"])
             if qty <= 0 or qty * px < cfg["min_trade_value"]:
                 events.append("CANCELLED %s buy %s: not enough cash at fill" % (o["id"], t))
                 continue
@@ -599,7 +606,8 @@ def decide(state, signals, ind, bars, now_iso):
                    and o["ticker"] in state["positions"])
     reserved = sum(o["qty"] * (o["est_price"] or 0) * (1 + slip) * (1 + fx) + brok
                    for o in state["pending"] if o["side"] == "buy")
-    cash_free = state["cash"] - reserved + proceeds
+    # v5.0.2: never plan buys with the last cash_reserve US$ (kept spare for a fresh idea)
+    cash_free = state["cash"] - reserved + proceeds - cfg.get("cash_reserve", 0)
     occupied = (len([t for t in state["positions"] if t not in selling_today])
                 + len({o["ticker"] for o in state["pending"] if o["side"] == "buy"}))
     buys_today = len([o for o in state["pending"] if o["side"] == "buy" and o["date"] == today])
@@ -644,7 +652,8 @@ def decide(state, signals, ind, bars, now_iso):
             target = min(pct * equity, cash_free)
             qty = _floor_step((target - brok) / (i["price"] * (1 + slip) * (1 + fx)), cfg["qty_step"])
             if qty <= 0 or qty * i["price"] < cfg["min_trade_value"]:
-                why = "No buy: only US$%.2f available for this size (min trade US$%d)" % (target, cfg["min_trade_value"])
+                why = "No buy: only US$%.2f free after the US$%d cash reserve (min trade US$%d)" % (
+                    max(target, 0), cfg.get("cash_reserve", 0), cfg["min_trade_value"])
         if why:
             rejected[t] = why
             actions[t] = why
