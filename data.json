@@ -1,22 +1,22 @@
 {
- "generated": "2026-12-11T10:42:36-05:00",
+ "generated": "2026-12-14T10:42:39-05:00",
  "status": {
-  "date": "2026-12-10",
-  "equity": 939.6,
+  "date": "2026-12-11",
+  "equity": 962.1,
   "cash": 0.01,
-  "benchmark": 965.83,
-  "drawdown_pct": 6.04,
+  "benchmark": 968.28,
+  "drawdown_pct": 3.79,
   "positions": 3,
-  "audusd": 0.65227,
-  "equity_aud": 1440.52,
-  "benchmark_aud": 1480.72,
+  "audusd": 0.64666,
+  "equity_aud": 1487.8,
+  "benchmark_aud": 1497.36,
   "start_aud": 1520.5,
-  "days": 3,
-  "last_run": "2026-12-11",
+  "days": 4,
+  "last_run": "2026-12-14",
   "kill_switch": false,
   "pending": "None",
-  "brief": "Stocks (fake, 10 Dec close): A$1,440.52 (US$939.60) vs SPY A$1,480.72 — behind A$40.20. No trades; Fed-hike rout hit all 3 holdings, no stops hit. Fees to date A$21.36. Engine restored from GitHub.",
-  "money_line": "Cash A$0.02 (US$0.01) | shares A$1,440.50 | total A$1,440.52 (US$939.60) | fees today A$0.00 | to date A$21.36 (US$13.93)",
+  "brief": "Stocks (fake, 11 Dec close): A$1,487.80 (US$962.10) vs SPY A$1,497.36 — behind A$9.56. No trades; all 3 held, no earnings buys today. Fees to date A$21.54. Engine restored from GitHub.",
+  "money_line": "Cash A$0.02 (US$0.01) | shares A$1,487.78 | total A$1,487.80 (US$962.10) | fees today A$0.00 | to date A$21.54 (US$13.93)",
   "fees_to_date": 13.93
  },
  "snapshots": [
@@ -41,15 +41,27 @@
    "start_aud": 1520.5
   },
   {
-   "date": "2026-12-10",
-   "equity": 939.6,
-   "cash": 0.01,
-   "benchmark": 965.83,
-   "drawdown_pct": 6.04,
-   "positions": 3,
    "audusd": 0.65227,
-   "equity_aud": 1440.52,
+   "benchmark": 965.83,
    "benchmark_aud": 1480.72,
+   "cash": 0.01,
+   "date": "2026-12-10",
+   "drawdown_pct": 6.04,
+   "equity": 939.6,
+   "equity_aud": 1440.52,
+   "positions": 3,
+   "start_aud": 1520.5
+  },
+  {
+   "date": "2026-12-11",
+   "equity": 962.1,
+   "cash": 0.01,
+   "benchmark": 968.28,
+   "drawdown_pct": 3.79,
+   "positions": 3,
+   "audusd": 0.64666,
+   "equity_aud": 1487.8,
+   "benchmark_aud": 1497.36,
    "start_aud": 1520.5
   }
  ],
@@ -58,27 +70,27 @@
    "ticker": "DNTH",
    "qty": 3.3606,
    "avg_cost": 99.5717,
-   "close": 94.45,
-   "value": 317.41,
-   "pnl": -17.21,
+   "close": 100.71,
+   "value": 338.45,
+   "pnl": 3.83,
    "catalyst": "biotech"
   },
   {
    "ticker": "NAVN",
    "qty": 9.499,
    "avg_cost": 34.359,
-   "close": 31.49,
-   "value": 299.12,
-   "pnl": -27.25,
+   "close": 32.21,
+   "value": 305.96,
+   "pnl": -20.41,
    "catalyst": "earnings_guidance"
   },
   {
    "ticker": "SNPS",
    "qty": 0.7303,
    "avg_cost": 464.1842,
-   "close": 442.37,
-   "value": 323.06,
-   "pnl": -15.93,
+   "close": 435.0,
+   "value": 317.68,
+   "pnl": -21.31,
    "catalyst": "earnings_guidance"
   }
  ],
@@ -124,14 +136,14 @@
    "price": 98.1881,
    "qty": 3.3606,
    "reason": "Positive Ph2 MoMeNtum data, stat-sig grip strength, no serious AEs (release 7am ET 9 Dec; Benzinga). Gap fading from +30% pre",
+   "side": "buy",
    "ticker": "DNTH",
-   "value": 329.97,
-   "side": "buy"
+   "value": 329.97
   }
  ],
  "briefing": {
-  "date": "2026-12-11",
-  "outlook": "Today Fri 11 Dec: market closes 4:00pm ET = 7:00am Sat Brisbane. No major US data today in the calendars I found.\nMon 14 Dec: Oracle (ORCL) earnings after the close (~4pm ET Mon = ~7am Tue Brisbane), a big read on AI spending that could move SNPS and tech generally. No major US data (eOption weekly calendar).\nTue 15 Dec: November PPI + Empire State survey, 8:30am ET (11:30pm Tue Brisbane).\nWed 16 Dec: November retail sales 8:30am ET (11:30pm Wed Brisbane), industrial production, flash PMIs.\nThe coming week also has Micron (MU), Nike, Accenture and Darden earnings (Earnings Whispers, week of 14 Dec; exact days not confirmed in my sources). Fri 18 Dec: triple witching (big options expiry), so expect choppier prices.\nWould sell early if: NAVN closes below US$30.92 (its -10% stop; it is the closest); any holding closes below its 10-day average (as at 10 Dec: NAVN ~29.94, SNPS ~426.25, DNTH ~92.07; these move daily); or bad company news drops a score to -0.3 or lower.\nWould buy next: nothing can be bought until a sale frees cash above the US$100 reserve. After that: fresh earnings beat-and-raise names moving 5-25% on the day (Oracle or Micron reactions could qualify)."
+  "date": "2026-12-14",
+  "outlook": "Brisbane is 15 hours ahead of New York.\nMon 14 Dec after the close, about 4pm ET (Tue 7am Brisbane): Oracle Q2 FY27 results (expected EPS $1.89 on $21.32B revenue; options price about a 15-16% move). A read on AI spending that can move SNPS and the chip names. Also Dave & Buster's and Abivax.\nTue 15 Dec: Anthropic lockup expiry (303M shares). 8:30am ET (11:30pm Tue Brisbane): November PPI and Empire State manufacturing. Fed's Bowman and Williams speak.\nWed 16 Dec 8:30am ET (11:30pm Wed Brisbane): November retail sales, then industrial production and flash PMIs at 9:45am ET. Lennar after the close.\nThu 17 Dec: ECB and Bank of England decisions; jobless claims 8:30am ET. Micron and Nike report after the close (Fri morning Brisbane).\nFri 18 Dec: Bank of Japan decision; year's last quarterly options/futures expiry; Carnival and Darden before the open.\nWhat would make me sell early: NAVN closing below US$30.92 (stop, sells at the next open); any holding closing under its 10-day average after a day (NAVN 30.34, SNPS 427.75, DNTH 92.01 at 11 Dec); news that pushes a score to -0.3 or lower (e.g. an SNPS guidance cut or a DNTH safety problem).\nWhat I'd buy next: nothing can be bought until a holding exits (3 of 3 slots, no spare cash). Earnings candidates this week: ORCL (tonight), LEN (Wed), MU and NKE (Thu), CCL and DRI (Fri), only if a beat comes with a 5%+ move above the 10-day average."
  },
  "ideas": [
   {
