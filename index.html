@@ -2,22 +2,22 @@
 <html lang="en-AU">
 <head>
 <!--
-  FUTURE (GitHub Pages copy) — Gavin Duffy's phone app for following his
-  AI share desk, a FAKE-MONEY trial of short-term US share trades.
-  WHAT: one static page. It reads data.json (written by the daily desk run
-        after every run) and shows the balance in A$, the 3-month test
-        progress, a scorecard, the return chart vs SPY, holdings with their
-        exits, the money ideas, and the gates before any real money.
-  WHY:  Gavin asked for the app on GitHub (10 Dec 2026) so it opens fast from
-        his iPhone Home Screen without signing in to Claude.
-  DATA: data.json only. No sign-in, no cookies, no tracking, nothing sent
-        anywhere. The master record stays in the Claude "Paper trading desk".
+  FUTURE (GitHub Pages) — Gavin Duffy's phone app for following ten FAKE-MONEY
+  AI share desks racing each other and SPY.
+  WHAT: one static page. Desks tab = leaderboard + side-by-side table. Tap a
+        desk and every other tab (Overview, Holdings, Go live) shows that desk.
+  WHY:  17 Dec 2026, Gavin: "Put all on future app with easy comparison and
+        data to match. Make it easy."
+  DATA: desks.json = every number on the page, all ten desks, written in one go
+        by engine/league.py, so desks always match each other.
+        data.json = ideas and the desk's look-ahead text only.
+        No sign-in, no cookies, no tracking, nothing sent anywhere.
   RULE: data text is set with textContent only (never innerHTML).
 -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Future · AI share desk (fake money)</title>
-<meta name="description" content="Gavin's progress app for a fake-money AI share-trading trial: balance in A$, results against SPY, holdings and the rules being tested.">
+<title>Future · ten AI share desks (fake money)</title>
+<meta name="description" content="Ten fake-money AI share desks racing each other and SPY, in A$.">
 <!-- Personal tracker: keep it out of search results (Gavin's choice can change this). -->
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0e1512">
@@ -66,7 +66,7 @@
   .tape b { margin-right: 4px; }
 
   /* ---- Tabs: sticky, 44px tap targets ---- */
-  .tabs { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+  .tabs { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: repeat(5, auto); gap: 2px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
   .tab { min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: 600 13px var(--sans); }
   .tab[aria-selected="true"] { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
   .tab:focus-visible { outline: 2px solid var(--fg); }
@@ -107,6 +107,21 @@
   a { color: inherit; }
   ul.gates { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
   .err { border-left: 3px solid var(--warn); padding-left: 8px; }
+
+  /* ---- Desks tab: leaderboard rows, side-by-side table, desk picker ---- */
+  .tab { padding: 0 4px; }
+  .lb { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .desk { width: 100%; min-height: 64px; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--fg); font: inherit; }
+  button.desk { cursor: pointer; } button.desk:focus-visible, .pick select:focus-visible { outline: 2px solid var(--fg); }
+  .desk .rank { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .desk b { display: block; font-weight: 600; } .desk small { display: block; color: var(--muted); font-size: 13px; }
+  .desk .nums { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .desk.spy { border-style: dashed; background: transparent; min-height: 0; }
+  .meter { grid-column: 2 / -1; position: relative; height: 6px; border-radius: 3px; background: var(--grid); margin-top: 4px; }
+  .meter i { position: absolute; top: 0; bottom: 0; border-radius: 3px; } .meter::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--muted); }
+  .sbs th:first-child, .sbs td:first-child { position: sticky; left: 0; background: var(--panel); }
+  .pick { display: grid; gap: 4px; } .pick select { min-height: 44px; width: 100%; font: 600 16px var(--sans); color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; }
+  .pick[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -114,13 +129,13 @@
   <!-- ============ HEADER ============ -->
   <header class="bar">
     <span class="logo" aria-hidden="true">F</span>
-    <div><h1>Future</h1><p class="sub">AI share desk · fake money · A$</p></div>
+    <div><h1>Future</h1><p class="sub">Ten AI share desks · fake money · A$</p></div>
     <span class="pill" title="Real money is off">PAPER</span>
   </header>
 
-  <!-- ============ BALANCE CARD ============ -->
-  <section class="hero" aria-label="Trial balance">
-    <span class="k">TRIAL VALUE</span>
+  <!-- ============ BALANCE CARD: all desks on the Desks tab, one desk elsewhere ============ -->
+  <section class="hero" aria-label="Balance">
+    <span class="k" id="who">ALL TEN DESKS</span>
     <span class="amt" id="amt">—</span>
     <div class="row">
       <span class="chip" id="tpct">—</span>
@@ -128,75 +143,116 @@
       <span class="small">SPY alone <span id="spct">—</span></span>
     </div>
     <span class="small"><span id="usd">—</span> · rate <span id="rate">—</span></span>
-    <div class="tape" id="tape" aria-label="Holdings today"></div>
+    <div class="tape" id="tape"></div>
   </section>
   <p class="note" id="lede">Loading…</p>
 
   <!-- ============ TABS ============ -->
   <nav class="tabs" role="tablist" aria-label="Sections">
-    <button class="tab" role="tab" type="button" data-tab="overview" aria-selected="true">Overview</button>
+    <button class="tab" role="tab" type="button" data-tab="desks" aria-selected="true">Desks</button>
+    <button class="tab" role="tab" type="button" data-tab="overview" aria-selected="false">Overview</button>
     <button class="tab" role="tab" type="button" data-tab="holdings" aria-selected="false">Holdings</button>
     <button class="tab" role="tab" type="button" data-tab="ideas" aria-selected="false">Ideas</button>
     <button class="tab" role="tab" type="button" data-tab="golive" aria-selected="false">Go live</button>
   </nav>
+  <label class="pick" id="pick" hidden><span class="label">Showing desk</span><select id="sel"></select></label>
 
-  <!-- ============ TAB 1: OVERVIEW ============ -->
-  <section class="panel" id="overview" role="tabpanel">
+  <!-- ============ TAB 1: DESKS ============ -->
+  <section class="panel" id="desks" role="tabpanel">
     <div class="card">
-      <h2>3-month test</h2>
-      <p class="note">Trading day <b id="day">—</b> of about 63. The verdict on whether news-driven picks beat holding SPY comes at the end, not before.</p>
-      <div class="track" role="img" aria-label="Test timeline 9 Dec 2026 to 9 Mar 2027"><div class="fill" id="fill"></div><div class="pin"></div></div>
-      <div class="stops"><span>Start 9 Dec</span><span>Check 9 Jan</span><span>Verdict 9 Mar</span></div>
-    </div>
-    <div class="tiles">
-      <div class="tile"><span class="label">Closed trades won</span><span class="big" id="winrate">—</span><span class="label"><b id="wins">—</b> of <b id="closed">—</b> closed</span></div>
-      <div class="tile"><span class="label">Fees paid</span><span class="big" id="fees">—</span><span class="label">over <b id="fills">—</b> fills</span></div>
-      <div class="tile"><span class="label">Drop from peak</span><span class="big" id="dd">—</span><span class="label">Stops all at 35%</span></div>
-      <div class="tile"><span class="label">Cash not invested</span><span class="big" id="cash">—</span><span class="label">3 slots max</span></div>
+      <h2>Leaderboard</h2>
+      <p class="note" id="lbnote">—</p>
+      <ol class="lb" id="lb"></ol>
+      <p class="note">Tap a desk to see its trades, holdings and rules.</p>
     </div>
     <div class="card">
-      <h2>Return since start in A$</h2>
-      <div class="legend"><span><i class="key" style="background: var(--accent)"></i>AI trial</span><span><i class="key" style="background: var(--muted)"></i>Hold SPY</span></div>
-      <div class="chart" id="chart"></div>
+      <h2>Side by side</h2>
+      <p class="note">Slide left for more. Same order as the leaderboard.</p>
+      <div class="wrap"><table class="sbs">
+        <thead><tr><th>Desk</th><th class="n">Value A$</th><th class="n">Gain</th><th class="n">vs SPY</th><th class="n">Holding</th><th class="n">Cash A$</th><th class="n">Closed trades</th><th class="n">Won</th><th class="n">Fees A$</th><th class="n">Worst drop</th></tr></thead>
+        <tbody id="sbs"></tbody>
+      </table></div>
     </div>
     <div class="card">
-      <h2>Latest call from the desk</h2>
-      <p class="text" id="brief">—</p>
-      <details><summary>Looking ahead</summary><p class="text" id="outlook">—</p></details>
+      <h2>How each style did in the past</h2>
+      <p class="note" id="btnote">—</p>
+      <div class="wrap"><table>
+        <thead><tr><th>Desk</th><th class="n">Average</th><th class="n">Beat SPY</th></tr></thead>
+        <tbody id="bt"></tbody>
+      </table></div>
     </div>
   </section>
 
-  <!-- ============ TAB 2: HOLDINGS ============ -->
+  <!-- ============ TAB 2: OVERVIEW (one desk) ============ -->
+  <section class="panel" id="overview" role="tabpanel" hidden>
+    <div class="card">
+      <h2 id="dname">—</h2>
+      <p class="text" id="how">—</p>
+      <p class="note" id="exits">—</p>
+    </div>
+    <div class="card">
+      <h2>Latest from this desk</h2>
+      <p class="text" id="brief">—</p>
+      <details id="ahead" hidden><summary>Looking ahead</summary><p class="text" id="outlook">—</p></details>
+    </div>
+    <div class="tiles">
+      <div class="tile"><span class="label">Closed trades won</span><span class="big" id="winrate">—</span><span class="label"><b id="wins">—</b> of <b id="closed">—</b> closed</span></div>
+      <div class="tile"><span class="label">Fees paid</span><span class="big" id="fees">—</span><span class="label">over <b id="fills">—</b> buys and sells</span></div>
+      <div class="tile"><span class="label">Drop from peak</span><span class="big" id="dd">—</span><span class="label">Stops all at 35%</span></div>
+      <div class="tile"><span class="label">Cash not invested</span><span class="big" id="cash">—</span><span class="label"><b id="npos">—</b> holdings</span></div>
+    </div>
+    <div class="card">
+      <h2>Return since this desk started, in A$</h2>
+      <div class="legend"><span><i class="key" style="background: var(--accent)"></i><span id="lgname">Desk</span></span><span><i class="key" style="background: var(--muted)"></i>Hold SPY</span></div>
+      <div class="chart" id="chart"></div>
+    </div>
+    <div class="card">
+      <h2>3-month test</h2>
+      <p class="note">Trading day <b id="day">—</b> of about 63. The verdict comes at the end, not before.</p>
+      <div class="track" role="img" aria-label="Test timeline"><div class="fill" id="fill"></div><div class="pin" id="pin"></div></div>
+      <div class="stops"><span id="t0">—</span><span>Check 9 Jan</span><span id="t1">—</span></div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 3: HOLDINGS (one desk) ============ -->
   <section class="panel" id="holdings" role="tabpanel" hidden>
     <div class="card">
       <h2>Holdings and their exits</h2>
-      <p class="note">Sold at a close 10% under cost (stop) or 25% over (take-profit), below the 10-day average, or after 20 trading days. Share prices US$; gain/loss A$.</p>
+      <p class="note" id="exits2">—</p>
       <div class="wrap">
         <table>
-          <thead><tr><th>Stock</th><th>News</th><th class="n">Cost US$</th><th class="n">Last US$</th><th class="n">Gain/loss A$</th><th class="n">Stop US$</th><th class="n">Target US$</th></tr></thead>
+          <thead><tr><th>Share</th><th class="n">Gain/loss A$</th><th class="n">Cost US$</th><th class="n">Last US$</th><th class="n">Stop US$</th><th class="n">Target US$</th><th>Why bought</th></tr></thead>
           <tbody id="pos"></tbody>
         </table>
       </div>
       <p class="note" id="pending">—</p>
     </div>
+    <div class="card">
+      <h2>Latest trades</h2>
+      <div class="wrap"><table>
+        <thead><tr><th>Date</th><th>Trade</th><th class="n">Price US$</th><th class="n">Result A$</th><th>Why</th></tr></thead>
+        <tbody id="trades"></tbody>
+      </table></div>
+    </div>
   </section>
 
-  <!-- ============ TAB 3: IDEAS ============ -->
+  <!-- ============ TAB 4: IDEAS ============ -->
   <section class="panel" id="ideas" role="tabpanel" hidden>
     <div class="card">
       <h2>Ideas to make it earn more</h2>
-      <p class="note">"Live" ideas are in engine v5 since 10 Dec 2026; the 3-month test is their test.</p>
+      <p class="note">"Live" ideas are running in Old Faithful since 10 Dec 2026.</p>
       <div id="idealist" style="display: grid; gap: 10px"></div>
     </div>
   </section>
 
-  <!-- ============ TAB 4: GO LIVE ============ -->
+  <!-- ============ TAB 5: GO LIVE (one desk) ============ -->
   <section class="panel" id="golive" role="tabpanel" hidden>
     <div class="card">
       <h2>Going live with real money</h2>
       <p class="note">Real money stays OFF until every box is ticked and Gavin says "go live with A$&lt;amount&gt;" in a chat with Claude.</p>
       <ul class="gates">
-        <li id="g1">—</li><li id="g2">—</li><li id="g3">—</li>
+        <li id="g1">—</li><li id="g2">—</li><li id="g3">—</li><li id="g4">—</li>
+        <li>☐ It wins again over a fresh 3 months. With ten desks, one can look good through luck.</li>
         <li>☐ A share broker that Claude can reach is connected.</li>
         <li>☐ Gavin picks a real budget he can afford to lose, kept small next to an index-fund core.</li>
         <li>☐ For the first month, Claude places no real order without Gavin's "yes" to that order.</li>
@@ -205,9 +261,9 @@
     <div class="card">
       <details><summary>How this app stays current</summary>
         <ul>
-          <li>The desk runs each US trading day at 10:41am New York (1:41am Brisbane) and updates data.json here.</li>
-          <li>A$ = US$ ÷ that run's AUD/USD rate (EODHD); before the first v5 run the 9 Dec set-up rate 0.65768. Return % is in A$ against US$1,000 = A$1,520.50.</li>
-          <li>Each trade costs US$3 brokerage + 0.5% currency fee. SPY = the same US$1,000 bought at the first fill and never touched.</li>
+          <li>The desks run each US trading day at 10:41am New York (1:41am Brisbane). Values are from the last finished US close, the same close for every desk.</li>
+          <li>A$ = US$ ÷ that run's AUD/USD rate. Each desk started with US$1,000.</li>
+          <li>Every buy or sell costs US$3 brokerage + 0.5% currency fee + 0.1% for price slippage. SPY pays the currency fee once and is never touched.</li>
           <li>Fake money only. Model output, not financial advice.</li>
         </ul>
       </details>
@@ -217,171 +273,211 @@
 
 <script>
 /* =================================================================
-   FIXED REFERENCES — Gavin's approved test settings (9–10 Dec 2026)
-   ================================================================= */
-const START_USD = 1000, START_RATE = 0.65768;          // US$1,000 at 0.65768 US$ per A$1
-const TEST_START = '2026-12-09', VERDICT = '2027-03-09', STALE_DAYS = 4;
-const NEWS = {earnings_guidance: 'Earnings + raised guidance', earnings_beat: 'Earnings beat', biotech: 'Biotech news',
-              upgrade: 'Upgrade', deal: 'Deal', contract: 'Contract', macro: 'Economy', other: 'Other', none: 'No news', untagged: 'Not tagged'};
-
-/* =================================================================
    HELPERS — formatting; data text only ever goes in via textContent
    ================================================================= */
+const CHECK = '2027-01-09', TEST_DAYS = 90, STALE_DAYS = 4;
 const $ = (id) => document.getElementById(id);
 const bad = (v) => v == null || v === '' || !isFinite(+v);
 const n2 = (v) => Math.abs(+v).toLocaleString('en-AU', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const aud = (v) => bad(v) ? '—' : (+v < 0 ? '−A$' : 'A$') + n2(v);
 const usd = (v) => bad(v) ? '—' : (+v < 0 ? '−US$' : 'US$') + n2(v);
-const sgn = (v) => bad(v) ? '—' : (+v >= 0 ? '+A$' : '−A$') + n2(v);
+const sgn = (v) => bad(v) ? '—' : (Math.abs(+v) < 0.005 ? '' : +v > 0 ? '+' : '−') + 'A$' + n2(v);
 const pct = (v) => { if (bad(v)) return '—'; const r = Math.round(+v * 100) / 100; return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r).toFixed(2) + '%'; };
 const day = (s) => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };   // local date, not UTC
-const fmtDate = (s) => s ? day(s).toLocaleDateString('en-AU', {day: 'numeric', month: 'short', year: 'numeric'}) : '—';
-const set = (id, text, toneVal) => { const el = $(id); el.textContent = text; el.classList.remove('good', 'bad');
-  if (toneVal != null && isFinite(toneVal) && toneVal !== 0) el.classList.add(toneVal > 0 ? 'good' : 'bad'); return el; };
-const r2 = (v) => Math.round(v * 100) / 100;
-const rateOf = (row) => +((row || {}).audusd) > 0 ? +row.audusd : START_RATE;
+const short = (s) => day(s).toLocaleDateString('en-AU', {day: 'numeric', month: 'short'});
+const tone = (el, v) => { el.classList.remove('good', 'bad'); if (!bad(v) && Math.abs(+v) >= 0.005) el.classList.add(+v > 0 ? 'good' : 'bad'); return el; };
+const set = (id, text, t) => tone(Object.assign($(id), {textContent: text}), t);
+const make = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const cell = (tr, text, cls, t) => { const c = make('td', text, cls); if (t !== undefined) tone(c, t); tr.append(c); return c; };
+const blank = (tb, text, n) => { const tr = make('tr'); cell(tr, text).colSpan = n; tb.append(tr); };
+
+let A = null, X = {}, ROWS = [], tab = 'desks', cur = 'old_faithful';   // A = desks.json, X = data.json
 
 /* =================================================================
-   DRAW — everything from one data.json object
+   ONE SET OF SUMS — leaderboard, table and desk pages all use these,
+   so a figure can never differ between tabs.
    ================================================================= */
-function draw(D) {
-  const s = D.status || {}, rate = rateOf(s), startAud = START_USD / START_RATE;
-  const eA = +s.equity / rate, bA = +s.benchmark / rate;
-  const trades = D.trades || [], positions = D.positions || [];
+function sums(d) {
+  const L = A.league, s = d.status, rate = +s.audusd || +L.audusd, sells = d.trades.filter((t) => t.side === 'sell');
+  const v = +s.equity / rate, spyUsd = L.spy.length ? +L.spy.at(-1).equity : 1000;
+  const joined = !bad(d.base.equity), baseA = joined ? +d.base.equity / +d.base.audusd : null, start = +L.spy[0].equity / +L.start_audusd;
+  const spyPct = (spyUsd / rate / start - 1) * 100;
+  const own = +d.start.equity / +d.start.audusd, bench = +s.benchmark / rate;
+  return {d, rate, value: v, cash: +s.cash / rate, spyPct, gain: joined ? (v / baseA - 1) * 100 : null, gainA: joined ? v - baseA : null,
+    vsSpy: joined ? (v / baseA - 1) * 100 - spyPct : null,
+    ownPct: (v / own - 1) * 100, bench, benchPct: (bench / own - 1) * 100, lead: v - bench,          // since this desk's own first day
+    closed: sells.length, wins: sells.filter((t) => +t.pnl > 0).length, fees: +s.fees_to_date / rate,
+    worst: Math.max(0, ...d.snapshots.filter((r) => r.date >= L.start_date).map((r) => +r.drawdown_pct || 0))};
+}
 
-  // Balance card
-  set('amt', aud(eA));
-  set('tpct', pct((eA / startAud - 1) * 100), eA - startAud);
-  set('vs', sgn(eA - bA), eA - bA);
-  set('spct', pct((bA / startAud - 1) * 100));
-  set('usd', usd(s.equity));
-  set('rate', `${rate.toFixed(4)} US$ per A$1${+s.audusd > 0 ? '' : ' (set-up rate)'}`);
+/* =================================================================
+   DESKS TAB — leaderboard, side by side, back-test
+   ================================================================= */
+function drawDesks() {
+  const L = A.league, spyPct = ROWS[0].spyPct, lb = $('lb'), tb = $('sbs'), bt = $('bt');
+  const going = ROWS.some((r) => r.d.trades.some((t) => t.date > L.start_date));
+  set('lbnote', going ? `Gain in A$ since the ${short(L.start_date)} US close, after all fees. Every desk is counted from that same day.`
+                      : `All ten line up level from the ${short(L.start_date)} US close. Their first trades fill at the next US close.`);
+  const span = Math.max(1, ...ROWS.map((r) => Math.abs(r.gain || 0)), Math.abs(spyPct));
+  const line = (rank, name, sub, right1, right2, g, id) => {
+    const li = make('li'), box = make(id ? 'button' : 'div', null, 'desk' + (id ? '' : ' spy')), mid = make('span'), num = make('span', null, 'nums');
+    mid.append(make('b', name), make('small', sub)); num.append(tone(make('b', right1), g), make('small', right2));
+    const m = make('span', null, 'meter'), i = make('i'), w = Math.min(50, Math.abs(g || 0) / span * 50);
+    i.style.cssText = `width:${w}%;${g < 0 ? 'right' : 'left'}:50%;background:var(--${id ? (g < 0 ? 'bad' : 'ok') : 'muted'})`; m.append(i);
+    box.append(make('span', rank, 'rank'), mid, num, m);
+    if (id) { box.type = 'button'; box.addEventListener('click', () => { pickDesk(id); show('overview'); scrollTo(0, 0); }); }
+    li.append(box); lb.append(li);
+  };
+  lb.replaceChildren(); tb.replaceChildren(); bt.replaceChildren();
+  let spyDone = false;
+  const spyLine = () => { line('', 'SPY', 'The US market', pct(spyPct), 'the one to beat', spyPct, null); spyDone = true; };
+  ROWS.forEach((r, i) => {
+    if (!spyDone && going && (r.gain ?? 0) < spyPct) spyLine();
+    line(going ? String(i + 1) : '–', r.d.name, r.d.style, pct(r.gain ?? 0), aud(r.value), r.gain ?? 0, r.d.id);
+    const tr = make('tr'); cell(tr, r.d.name); cell(tr, n2(r.value), 'n'); cell(tr, pct(r.gain ?? 0), 'n', r.gain); cell(tr, pct(r.vsSpy ?? 0), 'n', r.vsSpy);
+    cell(tr, String(r.d.positions.length), 'n'); cell(tr, n2(r.cash), 'n'); cell(tr, String(r.closed), 'n');
+    cell(tr, r.closed ? Math.round(r.wins / r.closed * 100) + '%' : '—', 'n'); cell(tr, n2(r.fees), 'n'); cell(tr, r.worst.toFixed(1) + '%', 'n'); tb.append(tr);
+  });
+  if (!spyDone) spyLine();
+  // Back-test: best average first; news desks have none
+  set('btnote', `Average 3-month return in a test on 2018–2026 prices, after fees. SPY averaged ${pct(L.backtest_spy)}. "Beat SPY" is how often it won. News desks can't be tested this way. A rough guide only: the test used companies that are big today, which flatters the share pickers.`);
+  [...A.desks].sort((a, b) => (b.backtest ? b.backtest[0] : -99) - (a.backtest ? a.backtest[0] : -99)).forEach((d) => {
+    const tr = make('tr'); cell(tr, d.name);
+    if (d.backtest) { cell(tr, pct(d.backtest[0]).replace(/0%$/, '%'), 'n', d.backtest[0]); cell(tr, d.backtest[1] + '%', 'n'); }
+    else { cell(tr, 'No past test', 'n').colSpan = 2; }
+    bt.append(tr);
+  });
+}
 
-  // Ticker strip: each holding vs its cost (cost includes fees)
-  const tape = $('tape'); tape.replaceChildren();
-  if (!positions.length) { const x = document.createElement('span'); x.className = 'small'; x.textContent = 'No holdings yet'; tape.append(x); }
-  for (const p of positions) {
-    const it = document.createElement('span'), b = document.createElement('b'), v = document.createElement('span');
-    b.textContent = p.ticker; const ch = +p.avg_cost > 0 && !bad(p.close) ? (+p.close / +p.avg_cost - 1) * 100 : null;
-    v.textContent = pct(ch); if (ch) v.className = ch > 0 ? 'good' : 'bad'; it.append(b, v); tape.append(it);
+/* =================================================================
+   BALANCE CARD + HEADLINE — all ten on the Desks tab, one desk elsewhere
+   ================================================================= */
+function drawHero() {
+  const L = A.league, all = tab === 'desks' || tab === 'ideas', r = ROWS.find((x) => x.d.id === cur), rate = +L.audusd, tape = $('tape');
+  const age = Math.floor((Date.now() - day(L.last_run)) / 86400000), old = age > STALE_DAYS;
+  tape.replaceChildren();
+  const chip = (name, v) => { const it = make('span'); it.append(make('b', name), tone(make('span', pct(v)), v)); tape.append(it); };
+  if (all) {
+    const v = ROWS.reduce((a, x) => a + x.value, 0), g = ROWS.reduce((a, x) => a + (x.gainA || 0), 0), base = v - g, spyA = base * ROWS[0].spyPct / 100;
+    const ahead = ROWS.filter((x) => x.vsSpy > 0.005).length;
+    set('who', 'ALL TEN DESKS'); set('amt', aud(v)); set('tpct', pct(g / base * 100), g); set('vs', sgn(g - spyA), g - spyA); set('spct', pct(ROWS[0].spyPct));
+    set('usd', usd(ROWS.reduce((a, x) => a + +x.d.status.equity, 0)));
+    ROWS.forEach((x) => chip(x.d.name, x.gain ?? 0));
+    set('lede', (ROWS.some((x) => x.d.trades.some((t) => t.date > L.start_date)) ? '' : 'Day one, all level. ') + `${ahead} of 10 desks ahead of simply holding SPY. Prices: ${short(L.asof)} US close.` + (old ? ` Last run was ${age} days ago, check the desk.` : ''));
+  } else {
+    set('who', r.d.name.toUpperCase()); set('amt', aud(r.value)); set('tpct', pct(r.ownPct), r.ownPct); set('vs', sgn(r.lead), r.lead); set('spct', pct(r.benchPct));
+    set('usd', usd(r.d.status.equity));
+    if (!r.d.positions.length) tape.append(make('span', 'No holdings yet', 'small'));
+    r.d.positions.forEach((p) => chip(p.ticker, (+p.close / +p.avg_cost - 1) * 100));
+    const w = Math.abs(r.lead) < 0.005 ? 'level with' : r.lead > 0 ? `ahead of` : `behind`;
+    set('lede', `Since it started on ${short(r.d.start.date)}, ${r.d.name} is ${w} simply holding SPY${w === 'level with' ? '' : ' by ' + aud(Math.abs(r.lead))}. Prices: ${short(r.d.status.date)} US close.`);
   }
+  const probs = L.checks || [];
+  if (probs.length) $('lede').textContent += ' Figures to check: ' + probs.join('; ') + '.';
+  $('lede').classList.toggle('err', old || probs.length > 0);
+  set('rate', `${rate.toFixed(4)} US$ per A$1`);
+}
 
-  // Headline sentence + freshness
-  const g = eA - bA, where = g > 0.005 ? `ahead of simply holding SPY by ${aud(g)}` : g < -0.005 ? `behind simply holding SPY by ${aud(-g)}` : 'level with simply holding SPY';
-  const age = s.last_run ? Math.floor((Date.now() - day(s.last_run)) / 86400000) : null;
-  const lede = set('lede', `Trading day ${s.days ?? '—'} of about 63: the AI trial is ${where}${s.kill_switch ? '. Kill switch ON, no new buys.' : '.'} Last desk run ${fmtDate(s.last_run)} (US date)` + (age > STALE_DAYS ? ` — ${age} days ago, check the desk.` : '.'));
-  lede.classList.toggle('err', age > STALE_DAYS);
-
-  // Test progress
-  set('day', String(s.days ?? '—'));
-  $('fill').style.width = (Math.max(0, Math.min(1, (Date.now() - day(TEST_START)) / (day(VERDICT) - day(TEST_START)))) * 100).toFixed(1) + '%';
-
-  // Scorecard (fees: logged fee, else the desk's US$3)
-  const sells = trades.filter((t) => t.side === 'sell' && !bad(t.pnl)), wins = sells.filter((t) => +t.pnl > 0).length;
-  const fees = trades.reduce((a, t) => a + (bad(t.fee) ? 3 : +t.fee), 0);
-  set('winrate', sells.length ? Math.round(wins / sells.length * 100) + '%' : 'None yet');
-  set('wins', String(wins)); set('closed', String(sells.length));
-  set('fees', aud(fees / rate)); set('fills', String(trades.length));
-  const ddEl = set('dd', bad(s.drawdown_pct) ? '—' : (+s.drawdown_pct).toFixed(1) + '%');
-  ddEl.classList.toggle('warn', +s.drawdown_pct >= 15 && +s.drawdown_pct < 25); ddEl.classList.toggle('bad', +s.drawdown_pct >= 25);
-  set('cash', aud(+s.cash / rate));
-
-  drawChart(D.snapshots || [], startAud);
-
-  // Latest call
-  set('brief', s.brief || '—');
-  set('outlook', (D.briefing || {}).outlook || '—');
-
+/* =================================================================
+   ONE DESK — Overview, Holdings, Go live
+   ================================================================= */
+function drawDesk() {
+  const r = ROWS.find((x) => x.d.id === cur), d = r.d, s = d.status;
+  set('dname', `${d.name}: ${d.style.toLowerCase()}`); set('how', d.how); set('exits', d.exits); set('exits2', d.exits); set('lgname', d.name);
+  set('brief', s.brief);
+  const look = cur === 'old_faithful' && X.briefing && X.briefing.outlook; $('ahead').hidden = !look; if (look) set('outlook', X.briefing.outlook);
+  set('winrate', r.closed ? Math.round(r.wins / r.closed * 100) + '%' : 'None yet'); set('wins', r.wins); set('closed', r.closed);
+  set('fees', aud(r.fees)); set('fills', d.trades.length); set('cash', aud(r.cash)); set('npos', d.positions.length);
+  const dd = set('dd', (+s.drawdown_pct).toFixed(1) + '%'); dd.classList.toggle('warn', +s.drawdown_pct >= 15 && +s.drawdown_pct < 25); dd.classList.toggle('bad', +s.drawdown_pct >= 25);
+  // Test timeline: 90 days from this desk's own start
+  const t0 = day(d.start.date), end = new Date(t0); end.setDate(end.getDate() + TEST_DAYS); const at = (x) => Math.max(0, Math.min(1, (x - t0) / (end - t0))) * 100;
+  set('day', s.days); $('fill').style.width = at(Date.now()) + '%'; $('pin').style.left = at(day(CHECK)) + '%';
+  set('t0', 'Start ' + short(d.start.date)); set('t1', 'Verdict ' + end.toLocaleDateString('en-AU', {day: 'numeric', month: 'short'}));
   // Holdings
   const tb = $('pos'); tb.replaceChildren();
-  const td = (tr, text, cls) => { const c = document.createElement('td'); c.textContent = text; if (cls) c.className = cls; tr.append(c); return c; };
-  if (!positions.length) { const tr = document.createElement('tr'); const c = td(tr, 'No holdings recorded yet.'); c.colSpan = 7; tb.append(tr); }
-  for (const p of positions) {
-    const tr = document.createElement('tr'), cost = +p.avg_cost;
-    td(tr, p.ticker); td(tr, NEWS[p.catalyst] || String(p.catalyst || 'Not tagged'));
-    td(tr, bad(p.avg_cost) ? '—' : n2(cost), 'n'); td(tr, bad(p.close) ? '—' : n2(p.close), 'n');
-    const pl = bad(p.pnl) ? null : +p.pnl / rate; const c = td(tr, sgn(pl), 'n'); if (pl) c.classList.add(pl > 0 ? 'good' : 'bad');
-    td(tr, cost > 0 ? n2(cost * 0.90) : '—', 'n'); td(tr, cost > 0 ? n2(cost * 1.25) : '—', 'n');
-    tb.append(tr);
-  }
-  set('pending', s.pending ? 'Queued at the last run: ' + s.pending : 'Nothing queued at the last run.');
-
-  // Ideas (links only if https://)
-  const list = $('idealist'); list.replaceChildren();
-  for (const r of [...(D.ideas || [])].sort((a, b) => (+a.order || 0) - (+b.order || 0))) {
-    const box = document.createElement('article'); box.className = 'idea';
-    const h = document.createElement('h3'); h.textContent = r.title || '';
-    const t = document.createElement('span'); t.className = 'tag ' + ({Live: 'good', 'Needs your OK': 'warn', 'Test first': 'warn'}[r.status] || ''); t.textContent = r.status || '';
-    box.append(h, t);
-    for (const [lab, k] of [['What', 'what'], ['Why', 'evidence'], ['Test', 'test']]) {
-      if (!r[k]) continue; const p = document.createElement('p'), b = document.createElement('b');
-      b.textContent = lab + ': '; p.append(b, document.createTextNode(String(r[k]))); box.append(p);
-    }
-    if (/^https:\/\//.test(String(r.source_url || ''))) {
-      const p = document.createElement('p'), a = document.createElement('a'); a.href = r.source_url; a.rel = 'noopener'; a.target = '_blank';
-      a.textContent = 'Source: ' + (r.source_title || r.source_url); p.append(a); box.append(p);
-    }
-    list.append(box);
-  }
-
+  if (!d.positions.length) blank(tb, 'Nothing held yet.', 7);
+  d.positions.forEach((p) => { const tr = make('tr'), pl = +p.pnl / r.rate; cell(tr, p.ticker); cell(tr, sgn(pl), 'n', pl); cell(tr, n2(p.avg_cost), 'n'); cell(tr, n2(p.close), 'n');
+    cell(tr, bad(p.stop) ? '—' : n2(p.stop), 'n'); cell(tr, bad(p.target) ? '—' : n2(p.target), 'n'); cell(tr, p.reason || '—'); tb.append(tr); });
+  set('pending', s.pending ? 'Queued for the next US session: ' + s.pending + '.' : 'Nothing queued.');
+  // Trades, newest first
+  const tt = $('trades'); tt.replaceChildren();
+  if (!d.trades.length) blank(tt, 'No trades yet.', 5);
+  [...d.trades].reverse().slice(0, 20).forEach((t) => { const tr = make('tr'), pl = bad(t.pnl) ? null : +t.pnl / r.rate; cell(tr, short(t.date)); cell(tr, (t.side === 'sell' ? 'Sold ' : 'Bought ') + t.ticker);
+    cell(tr, n2(t.price), 'n'); cell(tr, pl == null ? '—' : sgn(pl), 'n', pl); cell(tr, t.reason || '—'); tt.append(tr); });
   // Go-live gates the data can tick
-  const gate = (id, ok, text) => set(id, (ok ? '☑ ' : '☐ ') + text, ok ? 1 : null);
-  gate('g1', +s.days >= 63, `The 3-month test is finished (now day ${s.days ?? '—'} of about 63).`);
-  gate('g2', sells.length >= 20, `At least 20 closed trades (now ${sells.length}).`);
-  gate('g3', g > 0, `Ahead of simply holding SPY after every fee (now ${sgn(g)}).`);
+  const gate = (id, ok, text) => set(id, (ok ? '☑ ' : '☐ ') + text, ok ? 1 : null), dart = ROWS.find((x) => x.d.id === 'dartboard');
+  gate('g1', +s.days >= 63, `${d.name} has finished its 3-month test (now day ${s.days} of about 63).`);
+  gate('g2', r.closed >= 20, `It has at least 20 closed trades (now ${r.closed}).`);
+  gate('g3', r.lead > 0.005, `It is ahead of simply holding SPY after every fee (now ${sgn(r.lead)}).`);
+  gate('g4', cur !== 'dartboard' && (r.gain ?? 0) > (dart.gain ?? 0), 'It is beating Dartboard, the random picks.');
+  drawChart(d, r);
 }
 
 /* =================================================================
    CHART — % return in A$ per trading day, plain SVG, no library
    ================================================================= */
-function drawChart(snaps, startAud) {
-  const el = $('chart'); el.replaceChildren();
-  const rows = snaps.map((r) => ({date: String(r.date).slice(0, 10),
-    t: (+r.equity / rateOf(r) / startAud - 1) * 100, b: (+r.benchmark / rateOf(r) / startAud - 1) * 100}))
-    .filter((r) => isFinite(r.t) && isFinite(r.b)).sort((a, b) => a.date < b.date ? -1 : 1);
-  if (rows.length < 2) { const p = document.createElement('p'); p.className = 'note';
-    p.textContent = rows.length ? `One day so far (${fmtDate(rows[0].date)}): trial ${pct(rows[0].t)}, SPY ${pct(rows[0].b)}. Lines start after two trading days.` : 'The first point appears after the first run.';
-    el.append(p); return; }
+function drawChart(d, r) {
+  const el = $('chart'); el.replaceChildren(); if ($('overview').hidden) return;
+  const own = +d.start.equity / +d.start.audusd, rt = (x) => +x.audusd || +d.start.audusd;
+  const rows = d.snapshots.map((x) => ({date: x.date, t: (+x.equity / rt(x) / own - 1) * 100, b: (+x.benchmark / rt(x) / own - 1) * 100})).filter((x) => isFinite(x.t) && isFinite(x.b));
+  if (rows.length < 2) { el.append(make('p', 'The lines start after two trading days.', 'note')); return; }
   const W = el.clientWidth || 340, H = 220, L = 44, R = 10, T = 10, B = 24, NS = 'http://www.w3.org/2000/svg';
-  const lo = Math.min(0, ...rows.map((r) => Math.min(r.t, r.b))), hi = Math.max(0, ...rows.map((r) => Math.max(r.t, r.b)));
+  const lo = Math.min(0, ...rows.map((x) => Math.min(x.t, x.b))), hi = Math.max(0, ...rows.map((x) => Math.max(x.t, x.b)));
   const pad = Math.max(0.5, (hi - lo) * 0.15), y0 = lo - pad, y1 = hi + pad;
-  const x = (i) => L + (W - L - R) * (rows.length === 1 ? 0.5 : i / (rows.length - 1));   // even spacing per trading day
-  const y = (v) => T + (H - T - B) * (1 - (v - y0) / (y1 - y0));
+  const x = (i) => L + (W - L - R) * i / (rows.length - 1), y = (v) => T + (H - T - B) * (1 - (v - y0) / (y1 - y0));   // even spacing per trading day
   const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', `Return since start: trial ${pct(rows.at(-1).t)}, SPY ${pct(rows.at(-1).b)}`);
-  const add = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text) e.textContent = text; svg.append(e); return e; };
+  svg.setAttribute('aria-label', `Return since start: ${d.name} ${pct(rows.at(-1).t)}, SPY ${pct(rows.at(-1).b)}`);
+  const add = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text) e.textContent = text; svg.append(e); };
   for (let k = 0; k <= 4; k++) { const v = y0 + (y1 - y0) * k / 4;
     add('line', {x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: 'var(--grid)'}); add('text', {x: L - 6, y: y(v) + 4, 'text-anchor': 'end'}, v.toFixed(1) + '%'); }
   add('line', {x1: L, x2: W - R, y1: y(0), y2: y(0), stroke: 'var(--muted)', 'stroke-width': 0.6});
-  [0, rows.length - 1].forEach((i) => add('text', {x: x(i), y: H - 6, 'text-anchor': i ? 'end' : 'start'}, day(rows[i].date).toLocaleDateString('en-AU', {day: 'numeric', month: 'short'})));
-  const path = (k) => rows.map((r, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(r[k]).toFixed(1)).join(' ');
+  [0, rows.length - 1].forEach((i) => add('text', {x: x(i), y: H - 6, 'text-anchor': i ? 'end' : 'start'}, short(rows[i].date)));
+  const path = (k) => rows.map((p, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p[k]).toFixed(1)).join(' ');
   add('path', {d: path('b'), fill: 'none', stroke: 'var(--muted)', 'stroke-width': 2, 'stroke-dasharray': '5 4'});
   add('path', {d: path('t'), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2.5});
   el.append(svg);
 }
 
 /* =================================================================
-   TABS — remembers the open tab in the address (#holdings etc.)
+   IDEAS — from data.json; links only if https://
+   ================================================================= */
+function drawIdeas() {
+  const list = $('idealist'); list.replaceChildren();
+  for (const r of [...(X.ideas || [])].sort((a, b) => (+a.order || 0) - (+b.order || 0))) {
+    const box = make('article', null, 'idea'); box.append(make('h3', r.title || ''), make('span', r.status || '', 'tag ' + ({Live: 'good', 'Needs your OK': 'warn', 'Test first': 'warn'}[r.status] || '')));
+    for (const [lab, k] of [['What', 'what'], ['Why', 'evidence'], ['Test', 'test']]) { if (!r[k]) continue; const p = make('p'); p.append(make('b', lab + ': '), document.createTextNode(String(r[k]))); box.append(p); }
+    if (/^https:\/\//.test(String(r.source_url || ''))) { const p = make('p'), a = make('a', 'Source: ' + (r.source_title || r.source_url)); a.href = r.source_url; a.rel = 'noopener'; a.target = '_blank'; p.append(a); box.append(p); }
+    list.append(box);
+  }
+}
+
+/* =================================================================
+   TABS + DESK PICKER — the open tab stays in the address (#tab-holdings)
    ================================================================= */
 const tabs = [...document.querySelectorAll('.tab')], panels = [...document.querySelectorAll('.panel')];
 function show(name) {
-  if (!panels.some((p) => p.id === name)) name = 'overview';
-  tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
-  panels.forEach((p) => { p.hidden = p.id !== name; });
-  // '#tab-…' matches no element id, so the phone never jumps to an anchor; Overview keeps a clean address.
-  history.replaceState(null, '', name === 'overview' ? location.pathname : '#tab-' + name);
-  if (name === 'overview' && window.__D) drawChart(window.__D.snapshots || [], START_USD / START_RATE);   // width may have changed
+  tab = panels.some((p) => p.id === name) ? name : 'desks';
+  tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === tab)));
+  panels.forEach((p) => { p.hidden = p.id !== tab; });
+  $('pick').hidden = tab === 'desks' || tab === 'ideas';
+  // '#tab-…' matches no element id, so the phone never jumps to an anchor; Desks keeps a clean address.
+  history.replaceState(null, '', tab === 'desks' ? location.pathname : '#tab-' + tab);
+  if (A) { drawHero(); drawDesk(); }
 }
+function pickDesk(id) { cur = id; $('sel').value = id; if (A) { drawHero(); drawDesk(); } }
 tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.tab)));
-show(location.hash.replace(/^#(tab-)?/, '') || 'overview');
+$('sel').addEventListener('change', (e) => pickDesk(e.target.value));
 
 /* =================================================================
-   LOAD — data.json, never from cache (the run updates it daily)
+   LOAD — both files fresh every time (the run updates them daily)
    ================================================================= */
-fetch('data.json?t=' + Date.now(), {cache: 'no-store'})
-  .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-  .then((D) => { window.__D = D; draw(D); })
-  .catch((e) => { const l = set('lede', 'Could not load the desk data (' + e.message + '). Pull down to refresh, or open the Paper trading desk in Claude.'); l.classList.add('err'); });
+const get = (f) => fetch(f + '?t=' + Date.now(), {cache: 'no-store'}).then((r) => { if (!r.ok) throw new Error(f + ' HTTP ' + r.status); return r.json(); });
+Promise.all([get('desks.json'), get('data.json').catch(() => ({}))]).then(([a, x]) => {
+  A = a; X = x;
+  ROWS = A.desks.map(sums).sort((p, q) => (q.gain ?? 0) - (p.gain ?? 0));       // best first; equal desks keep their usual order
+  A.desks.forEach((d) => { const o = make('option', `${d.name} · ${d.style}`); o.value = d.id; $('sel').append(o); });
+  drawDesks(); drawIdeas(); pickDesk(cur); show(location.hash.replace(/^#(tab-)?/, '') || 'desks');
+}).catch((e) => { set('lede', 'Could not load the desks (' + e.message + '). Pull down to refresh.').classList.add('err'); });
 </script>
 </body>
 </html>

@@ -1,9 +1,10 @@
 # Future
+Gavin's phone app for ten FAKE-MONEY AI share desks racing each other and SPY: https://gjd1281.github.io/Future/
 
-Gavin Duffy's phone app for following his **fake-money** AI share desk (US$1,000 trial, 9 Dec 2026 – 9 Mar 2027).
+- `index.html` - the app. Reads `desks.json` (all ten desks) and `data.json` (ideas and look-ahead text).
+- `engine/engine.py` - rules for Old Faithful, the original desk (v5.0.2). Also used by the two news desks.
+- `engine/league.py` - the other nine desks, the back-test figures and the app file builder.
+- `engine/league_state.json` - the nine desks' books. Written by the daily run; don't edit by hand.
 
-- `index.html` – the app (shows the balance in A$, the 3-month test, holdings, ideas, go-live gates)
-- `data.json` – written by the daily desk run after every US trading day
-- `engine/engine.py` – backup copy of the desk's rules engine (its sha256 is checked before use)
-
-No real money is traded. Model output, not financial advice.
+To roll back to the one-desk app: restore `index.html` from before 17 Dec 2026 (`data.json` is still updated daily).
+Fake money only. Model output, not financial advice.

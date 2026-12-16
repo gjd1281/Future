@@ -1,0 +1,425 @@
+# =============================================================================
+# engine/league.py  —  THE TEN-DESK LEAGUE, league engine v1.0
+# -----------------------------------------------------------------------------
+# WHAT: runs nine extra FAKE-MONEY desks beside Gavin Duffy's original US share
+#       desk, so ten trading styles race each other and SPY. US$1,000 each.
+# WHY:  17 Dec 2026, Gavin: "Do 10 trade styles with $1k each. Show in app."
+#       The aim is learning which style (if any) deserves real money later.
+# HOW IT FITS:
+#   * Desk 1 "Old Faithful" is the original desk. Its rules live in engine.py and
+#     are NOT touched here; this file only copies its numbers into the app file.
+#   * Desks 2-3 trade on news. They reuse engine.py's own settle()/decide() with
+#     their own books, so they see exactly the same news scores as desk 1.
+#   * Desks 4-10 are pure price rules on fixed lists (UNIVERSE / FUNDS). No AI
+#     judgement, so they can be back-tested and replayed after a missed day.
+# COSTS (same as desk 1, every fill): US$3 brokerage + 0.5% currency + 0.1% slippage.
+# TIMING: a rule looks at a finished day's close and trades the NEXT session
+#   (stops and take-profits at its open, everything else at its close), so no
+#   desk ever uses a price it could not have known.
+# NEVER talks to a broker. Fake money only.
+# =============================================================================
+import copy, json, random, base64, datetime as dt
+import numpy as np
+import pandas as pd
+
+LEAGUE_VERSION = "1.0"
+COST = {"brokerage": 3.0, "fx": 0.005, "slip": 0.001, "min_trade": 100.0, "kill": 0.35}
+START_CASH = 1000.0
+
+# ---- What the price-rule desks may buy --------------------------------------
+# Big, liquid US companies across sectors (winners AND strugglers).
+UNIVERSE = """AAPL MSFT NVDA AMZN GOOGL META AVGO TSLA ORCL CRM ADBE AMD INTC CSCO QCOM TXN IBM MU AMAT NFLX
+DIS CMCSA T VZ TMUS JPM BAC WFC C GS MS BLK SCHW AXP V MA PYPL BRK-B UNH JNJ LLY PFE MRK ABBV BMY AMGN GILD TMO
+ABT MDT ISRG CVS PG KO PEP COST WMT TGT HD LOW MCD SBUX NKE MDLZ CL PM MO XOM CVX COP SLB OXY LIN FCX NEM CAT DE
+HON GE BA LMT RTX UPS FDX UNP MMM EMR NEE DUK SO AMT PLD SPG GM F BKNG INTU NOW LRCX DHR KHC""".split()
+# Exchange-traded funds: whole markets, sectors, gold, bonds.
+FUNDS = "SPY QQQ IWM EFA EEM XLK XLF XLE XLV XLI XLP XLU XLY XLB GLD TLT".split()
+
+# ---- The ten desks: names and plain-English rules shown in the app ----------
+DESKS = [
+ {"id": "old_faithful", "name": "Old Faithful", "style": "Earnings jumps",
+  "how": "The original desk. Buys shares jumping 5-25% on good earnings news. Up to 3 at once.",
+  "exits": "Sells 10% under cost, 25% over cost, below the 10-day average, or after 20 trading days."},
+ {"id": "fast_learner", "name": "Fast Learner", "style": "Earnings jumps, smarter",
+  "how": "Same buys as Old Faithful, but keeps a third in cash around Fed and inflation news, and swaps out its weakest loser when a better share turns up.",
+  "exits": "Same as Old Faithful, plus the swap rule."},
+ {"id": "headline_hunter", "name": "Headline Hunter", "style": "Any big news",
+  "how": "Buys 5-25% jumps on any solid news: earnings, trial results, contracts, upgrades or deals. Up to 3 at once.",
+  "exits": "Same as Old Faithful."},
+ {"id": "bargain_bin", "name": "Bargain Bin", "style": "Buy the dip",
+  "how": "Buys big companies in a long-term uptrend that have dropped 8% or more in 10 trading days. Up to 3 at once.",
+  "exits": "Sells 12% under cost, 12% over cost, or after 30 trading days."},
+ {"id": "high_flyer", "name": "High Flyer", "style": "New highs",
+  "how": "Buys big companies that jump 2% or more to a new 52-week high. Up to 3 at once.",
+  "exits": "Sells once a share closes 15% below its best close since it was bought."},
+ {"id": "front_runner", "name": "Front Runner", "style": "Back the strongest",
+  "how": "Holds the 3 big companies with the best last 6 months. Checks once a month.",
+  "exits": "Sells at the monthly check if a share has left the top 10."},
+ {"id": "steady_eddie", "name": "Steady Eddie", "style": "Calm and boring",
+  "how": "Holds 3 of the calmest big companies that are still trending up. Checks every 3 months.",
+  "exits": "Sells at the check if a share is no longer calm or has lost its uptrend."},
+ {"id": "slow_coach", "name": "Slow Coach", "style": "Strongest funds",
+  "how": "Holds the 2 strongest market funds (sectors, countries, gold, bonds). Checks once a month.",
+  "exits": "Sells at the monthly check if a fund leaves the top 4 or loses its uptrend."},
+ {"id": "weather_watcher", "name": "Weather Watcher", "style": "Market on or off",
+  "how": "Holds the whole US market (SPY) when it is above its 200-day average, and sits in cash when it is below. Checks once a week.",
+  "exits": "Sells at the weekly check if SPY is below its 200-day average."},
+ {"id": "dartboard", "name": "Dartboard", "style": "Random picks",
+  "how": "Buys 3 big companies at random. It is the luck test: a style that can't beat this isn't adding anything.",
+  "exits": "Sells 10% under cost, 25% over cost, or after 20 trading days."},
+]
+SLOTS = {"bargain_bin": 3, "high_flyer": 3, "front_runner": 3, "steady_eddie": 3,
+         "slow_coach": 2, "weather_watcher": 1, "dartboard": 3}
+NEWS_DESKS = ["fast_learner", "headline_hunter"]
+r2 = lambda x: round(float(x) + 0.0, 2)
+
+
+# -----------------------------------------------------------------------------
+# SECTION 1 — price panel: every series lined up on SPY's trading calendar
+# -----------------------------------------------------------------------------
+class Panel:
+    """bars = {ticker: [{date, open, close, adj_close}...]} (engine.fetch_bars shape).
+    total_return=True (back-test only) trades at dividend-adjusted prices."""
+    def __init__(self, bars, total_return=False):
+        self.dates = [b["date"] for b in bars["SPY"]]
+        self.pos = {d: i for i, d in enumerate(self.dates)}
+        def grid(f):
+            return pd.DataFrame({t: pd.Series({b["date"]: f(b) for b in rows}) for t, rows in bars.items()}
+                                ).reindex(self.dates).astype(float)
+        C, O, A = grid(lambda b: b["close"]), grid(lambda b: b["open"]), grid(lambda b: b["adj_close"])
+        if total_return:
+            O, C = O * A / C, A.copy()
+        self.C, self.O, self.M = C, O, C.ffill()          # M = last known price, for valuing
+        self.F = (C / A).ffill()                          # jumps when a share splits
+        S = A.ffill(limit=3)                              # signals use adjusted prices
+        self.chg = S.pct_change(fill_method=None)
+        self.ret10, self.ret126 = S / S.shift(10) - 1, S / S.shift(126) - 1
+        self.up200 = S > S.rolling(200).mean()
+        self.newhigh = S >= S.rolling(252).max()
+        self.vol = self.chg.rolling(252, min_periods=240).std()
+
+    def row(self, frame, i, names):
+        """One day's values for some tickers, missing ones dropped."""
+        s = getattr(self, frame).iloc[i]
+        return s[[t for t in names if t in s.index]].dropna()
+
+
+# -----------------------------------------------------------------------------
+# SECTION 2 — one desk's book: new, fill, value
+# -----------------------------------------------------------------------------
+def new_book():
+    return {"cash": START_CASH, "positions": {}, "pending": [], "trades": [], "snapshots": [],
+            "peak": START_CASH, "kill_switch": False, "last_check": None}
+
+def _trade(bk, date, t, side, qty, px, reason, pnl=None):
+    fx = qty * px * COST["fx"]
+    tr = {"id": "T%04d" % (len(bk["trades"]) + 1), "date": date, "ticker": t, "side": side, "qty": round(qty, 6),
+          "price": round(px, 4), "brokerage": COST["brokerage"], "fx_fee": r2(fx), "fee": r2(fx + COST["brokerage"]),
+          "value": r2(qty * px), "reason": reason}
+    if pnl is not None: tr["pnl"] = r2(pnl)
+    bk["trades"].append(tr)
+
+def _fill(bk, P, i):
+    """Fill orders decided on an earlier day. Opens first, then closes; sells before buys."""
+    date, keep = P.dates[i], []
+    order = {("open", "sell"): 0, ("open", "buy"): 1, ("close", "sell"): 2, ("close", "buy"): 3}
+    for o in sorted(bk["pending"], key=lambda o: order[(o["fill_at"], o["side"])]):
+        t = o["ticker"]
+        frame = P.O if o["fill_at"] == "open" else P.C
+        px = frame.at[date, t] if t in frame.columns else np.nan
+        if o["signal_date"] >= date or not (px > 0):
+            age = (dt.date.fromisoformat(date) - dt.date.fromisoformat(o["signal_date"])).days
+            if age <= 7: keep.append(o)                   # halted: wait up to a week, then drop
+            continue
+        if o["side"] == "sell":
+            p = bk["positions"].pop(t, None)
+            if not p: continue
+            px *= 1 - COST["slip"]
+            got = p["qty"] * px * (1 - COST["fx"]) - COST["brokerage"]
+            bk["cash"] = r2(bk["cash"] + got)
+            _trade(bk, date, t, "sell", p["qty"], px, o["reason"], got - p["qty"] * p["avg_cost"])
+        else:
+            px *= 1 + COST["slip"]
+            spend = min(o["spend"], bk["cash"])           # never spends more than the cash there is
+            qty = int((spend - COST["brokerage"]) / (px * (1 + COST["fx"])) * 1e4) / 1e4
+            if qty * px < COST["min_trade"] or t in bk["positions"]: continue
+            cost = qty * px * (1 + COST["fx"]) + COST["brokerage"]
+            bk["cash"] = r2(bk["cash"] - cost)
+            bk["positions"][t] = {"qty": qty, "avg_cost": cost / qty, "entry_date": date,
+                                  "best": float(P.M.at[date, t]), "reason": o["reason"]}
+            _trade(bk, date, t, "buy", qty, px, o["reason"])
+    bk["pending"] = keep
+
+def _value(bk, P, i):
+    return bk["cash"] + sum(p["qty"] * float(P.M.at[P.dates[i], t]) for t, p in bk["positions"].items())
+
+
+# -----------------------------------------------------------------------------
+# SECTION 3 — the seven price-rule styles. Each returns (sells, buys):
+#   sells = {ticker: (fill_at, reason)}, buys = [(ticker, reason)] best first
+# -----------------------------------------------------------------------------
+def _cost_exits(bk, P, i, stop, tp, days):
+    """Shared exits measured against cost (which includes fees)."""
+    out = {}
+    for t, p in bk["positions"].items():
+        c, held = float(P.M.at[P.dates[i], t]), i - P.pos.get(p["entry_date"], i)
+        if c <= p["avg_cost"] * (1 - stop): out[t] = ("open", "stop-loss: %.0f%% under cost" % (stop * 100))
+        elif c >= p["avg_cost"] * (1 + tp): out[t] = ("open", "take-profit: %.0f%% over cost" % (tp * 100))
+        elif held >= days: out[t] = ("close", "time limit: held %d trading days" % held)
+    return out
+
+def _due(bk, P, i, every):
+    """Is a calendar check due? month / week = first close in a new one; a number = that many sessions."""
+    last = bk["last_check"]
+    if last is None: return True
+    a, b = dt.date.fromisoformat(last), dt.date.fromisoformat(P.dates[i])
+    if every == "month": return (a.year, a.month) != (b.year, b.month)
+    if every == "week": return a.isocalendar()[:2] != b.isocalendar()[:2]
+    return i - P.pos.get(last, -10**6) >= every
+
+def bargain_bin(bk, P, i, seed):
+    d = P.row("ret10", i, UNIVERSE); up = P.row("up200", i, UNIVERSE)
+    d = d[(d <= -0.08) & up.reindex(d.index).astype(bool)].sort_values()
+    return _cost_exits(bk, P, i, .12, .12, 30), [(t, "down %.1f%% in 10 days, long-term trend still up" % (-v * 100)) for t, v in d.items()]
+
+def high_flyer(bk, P, i, seed):
+    sells = {}
+    for t, p in bk["positions"].items():
+        c = float(P.M.at[P.dates[i], t]); p["best"] = max(p["best"], c)
+        if c <= p["best"] * .85: sells[t] = ("open", "15% below its best close")
+    c = P.row("chg", i, UNIVERSE); hi = P.row("newhigh", i, UNIVERSE)
+    c = c[(c >= .02) & hi.reindex(c.index).astype(bool)].sort_values(ascending=False)
+    return sells, [(t, "up %.1f%% to a new 52-week high" % (v * 100)) for t, v in c.items()]
+
+def _ranked(bk, P, i, ranks, keep_n, note):
+    """Hold the best of a ranking; keep a holding while it stays in the top keep_n (saves fees)."""
+    bk["last_check"] = P.dates[i]
+    top = list(ranks.index[:keep_n])
+    sells = {t: ("close", "dropped out of the top %d" % keep_n) for t in bk["positions"] if t not in top}
+    return sells, [(t, note(v)) for t, v in ranks.items()]
+
+def front_runner(bk, P, i, seed):
+    if not _due(bk, P, i, "month"): return {}, []
+    r = P.row("ret126", i, UNIVERSE).sort_values(ascending=False)
+    return _ranked(bk, P, i, r[r > 0], 10, lambda v: "6-month return %+.0f%%" % (v * 100))
+
+def steady_eddie(bk, P, i, seed):
+    if not _due(bk, P, i, 63): return {}, []
+    v = P.row("vol", i, UNIVERSE); up = P.row("up200", i, UNIVERSE)
+    v = v[up.reindex(v.index).fillna(False).astype(bool)].sort_values()
+    return _ranked(bk, P, i, v, 15, lambda x: "calm: usual daily move %.1f%%" % (x * 100))
+
+def slow_coach(bk, P, i, seed):
+    if not _due(bk, P, i, "month"): return {}, []
+    r = P.row("ret126", i, FUNDS); up = P.row("up200", i, FUNDS)
+    r = r[(r > 0) & up.reindex(r.index).astype(bool)].sort_values(ascending=False)
+    return _ranked(bk, P, i, r, 4, lambda v: "6-month return %+.0f%%" % (v * 100))
+
+def weather_watcher(bk, P, i, seed):
+    if not _due(bk, P, i, "week"): return {}, []
+    bk["last_check"] = P.dates[i]
+    if bool(P.up200["SPY"].iloc[i]): return {}, [("SPY", "market above its 200-day average")]
+    return ({"SPY": ("close", "market below its 200-day average")} if "SPY" in bk["positions"] else {}), []
+
+def dartboard(bk, P, i, seed):
+    names = sorted(P.row("chg", i, UNIVERSE).index)
+    random.Random("%s|%s" % (seed, P.dates[i])).shuffle(names)      # same date -> same darts, so it can be checked
+    return _cost_exits(bk, P, i, .10, .25, 20), [(t, "random pick") for t in names]
+
+RULES = {"bargain_bin": bargain_bin, "high_flyer": high_flyer, "front_runner": front_runner, "steady_eddie": steady_eddie,
+         "slow_coach": slow_coach, "weather_watcher": weather_watcher, "dartboard": dartboard}
+
+
+# -----------------------------------------------------------------------------
+# SECTION 4 — one trading day for one price-rule desk
+# -----------------------------------------------------------------------------
+def step(desk, bk, P, i, seed="gavin", kill=True):
+    date = P.dates[i]
+    if i:                                                  # share splits: more shares, lower cost each
+        for t, p in bk["positions"].items():
+            k = float(P.F[t].iloc[i - 1] / P.F[t].iloc[i])
+            if k > 1.5 or k < .67: p["qty"] *= k; p["avg_cost"] /= k; p["best"] /= k
+    _fill(bk, P, i)
+    eq = _value(bk, P, i); bk["peak"] = max(bk["peak"], eq); dd = 1 - eq / bk["peak"]
+    bk["snapshots"].append({"date": date, "equity": r2(eq), "cash": r2(bk["cash"]), "drawdown_pct": r2(dd * 100), "positions": len(bk["positions"])})
+    if kill and dd >= COST["kill"] and not bk["kill_switch"]:
+        bk["kill_switch"] = True
+        bk["pending"] = [{"ticker": t, "side": "sell", "fill_at": "open", "signal_date": date, "reason": "kill switch: 35% drop"} for t in bk["positions"]]
+    if bk["kill_switch"]: return
+    sells, buys = RULES[desk](bk, P, i, seed)
+    busy = {o["ticker"] for o in bk["pending"]}
+    for t, (at, why) in sells.items():
+        if t not in busy: bk["pending"].append({"ticker": t, "side": "sell", "fill_at": at, "signal_date": date, "reason": why})
+    leaving = {o["ticker"] for o in bk["pending"] if o["side"] == "sell"}
+    coming = [o for o in bk["pending"] if o["side"] == "buy"]
+    free = SLOTS[desk] - len([t for t in bk["positions"] if t not in leaving]) - len(coming)
+    # cash on hand + what today's sells should bring (less ~1% for costs) - what is already promised
+    cash = bk["cash"] - sum(o["spend"] for o in coming) + sum(bk["positions"][t]["qty"] * float(P.M.at[date, t]) * .99 for t in leaving if t in bk["positions"])
+    for t, why in buys:
+        if free <= 0: break
+        if t in bk["positions"] or t in busy: continue
+        spend = min(eq / SLOTS[desk], cash)
+        if spend < COST["min_trade"] + 10: break
+        bk["pending"].append({"ticker": t, "side": "buy", "fill_at": "close", "signal_date": date, "spend": r2(spend), "reason": why})
+        cash -= spend; free -= 1
+
+
+# -----------------------------------------------------------------------------
+# SECTION 5 — back-test results (17 Dec 2026), shown in the app as a guide only
+#   218 overlapping 3-month windows, Jan 2018 - Dec 2026, all fees paid, rules
+#   fixed beforehand and NOT tuned. avg = average 3-month return, beat = % of
+#   windows ahead of SPY (SPY itself averaged +3.1%). UNIVERSE is made of firms
+#   that are big TODAY, so these numbers flatter the share-picking styles.
+#   Desks 1-3 trade on news and have no back-test.
+# -----------------------------------------------------------------------------
+BACKTEST = {"bargain_bin": [-3.7, 22], "high_flyer": [0.3, 36], "front_runner": [8.1, 51], "steady_eddie": [1.0, 38],
+            "slow_coach": [-0.3, 29], "weather_watcher": [1.3, 9], "dartboard": [-5.2, 15]}
+BACKTEST_SPY = 3.1
+
+REPO = {"owner": "gjd1281", "repo": "Future"}
+STATE_PATH, APP_PATH = "engine/league_state.json", "desks.json"
+
+
+# -----------------------------------------------------------------------------
+# SECTION 6 — saved state on GitHub (the workbench gets wiped, GitHub doesn't)
+# -----------------------------------------------------------------------------
+def load_league(E):
+    """Read the league's books. Any failure raises: never start from scratch by accident."""
+    r, err = E["run_composio_tool"]("GITHUB_GET_REPOSITORY_CONTENT", dict(REPO, path=STATE_PATH))
+    if err: raise RuntimeError("league state not readable: %s" % str(err)[:200])
+    return json.loads(base64.b64decode(r["data"]["content"]["content"].replace("\n", "")).decode("utf-8"))
+
+def save_league(E, L, app, message, branch="main"):
+    """Books and app file go up in ONE commit, so they can never disagree."""
+    dump = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    r, err = E["run_composio_tool"]("GITHUB_COMMIT_MULTIPLE_FILES", dict(REPO, branch=branch, message=message, upserts=[
+        {"path": STATE_PATH, "content": dump(L), "encoding": "utf-8"}, {"path": APP_PATH, "content": dump(app), "encoding": "utf-8"}]))
+    return err or "saved"
+
+def new_league(start_date, audusd, news_config):
+    """One-off set-up (done 17 Dec 2026). Every desk starts with US$1,000 at start_date's close."""
+    def news_book(extra):
+        cfg = dict(copy.deepcopy(news_config), start_cash=START_CASH, start_audusd=audusd, **extra)
+        return {"config": cfg, "engine_version": "5.0.2", "cash": START_CASH, "positions": {}, "pending": [], "trades": [],
+                "snapshots": [], "peak_equity": START_CASH, "kill_switch": False, "next_order_id": 1,
+                "benchmark": {"ticker": "SPY", "cash": START_CASH, "pending": True, "qty": 0}}
+    return {"version": LEAGUE_VERSION, "start_date": start_date, "start_audusd": audusd, "last_session": None, "last_news_date": None,
+            "spy": {"qty": None, "date": None, "price": None}, "spy_snapshots": [], "books": {d: new_book() for d in RULES},
+            "news": {"fast_learner": news_book({}),
+                     "headline_hunter": news_book({"buy_catalysts": ["earnings_guidance", "earnings_beat", "upgrade", "deal", "biotech", "contract"]})}}
+
+def news_holdings(L):
+    """Shares the two news desks hold or have on order, so the daily run judges them too."""
+    return sorted({t for d in NEWS_DESKS for t in L["news"][d]["positions"]} | {o["ticker"] for d in NEWS_DESKS for o in L["news"][d]["pending"]})
+
+
+# -----------------------------------------------------------------------------
+# SECTION 7 — moving every desk forward
+# -----------------------------------------------------------------------------
+def advance_rules(L, bars):
+    """Desks 4-10 and the SPY yardstick: play every finished session not yet played
+    (so a missed day catches up by itself, with the same trades it would have made)."""
+    P = Panel(bars); played = []
+    first = L["last_session"] or ""
+    for i, d in enumerate(P.dates):
+        if d < L["start_date"] or d <= first: continue
+        for desk in RULES: step(desk, L["books"][desk], P, i)
+        px = float(P.M["SPY"].iloc[i])
+        if L["spy"]["qty"] is None and d > L["start_date"]:          # SPY buys with the desks' first fills, 0.5% currency fee
+            L["spy"] = {"qty": START_CASH * (1 - COST["fx"]) / px, "date": d, "price": px}
+        L["spy_snapshots"].append({"date": d, "equity": r2(L["spy"]["qty"] * px if L["spy"]["qty"] else START_CASH)})
+        L["last_session"] = d; played.append(d)
+    return P, played
+
+def advance_news(E, L, desk, signals, ind, bars, now_iso, audusd, event_risk):
+    """Desks 2-3: the original engine's own rules on their own book."""
+    st = L["news"][desk]; cfg = st["config"]; notes = []
+    E["settle"](st, bars, L["last_session"], audusd)
+    today = E["_ny_now"](now_iso).date().isoformat()
+    if L["last_news_date"] == today: return ["already decided today"]
+    sig, normal = copy.deepcopy(signals), cfg["cash_reserve"]
+    if desk == "fast_learner":
+        if event_risk:                                               # Fed or inflation news within 24h: keep a third in cash
+            cfg["cash_reserve"] = max(normal, st["snapshots"][-1]["equity"] / 3); notes.append("holding a third in cash: Fed or inflation news is close")
+        trial = E["decide"](copy.deepcopy(st), sig, ind, bars, now_iso)
+        better = [t for t, w in trial["rejected"].items() if "slots full" in w]
+        leaving = {o["ticker"] for o in trial["queued"] if o["side"] == "sell"}
+        weak = sorted((ind[t]["price"] / p["avg_cost"] - 1, t) for t, p in st["positions"].items()
+                      if t in ind and t not in leaving and E["held_days"](st, bars, t, L["last_session"]) >= 3 and ind[t]["price"] < p["avg_cost"])
+        if better and weak:                                          # swap: weakest loser (3+ days held) makes room
+            sig[weak[0][1]] = {"score": -1.0, "confidence": 1.0, "reason": "swapped out for " + better[0]}
+            notes.append("swapping %s for %s" % (weak[0][1], better[0]))
+    E["decide"](st, sig, ind, bars, now_iso)
+    cfg["cash_reserve"] = normal
+    return notes
+
+
+# -----------------------------------------------------------------------------
+# SECTION 8 — the app file: all ten desks in one shape, from one run
+# -----------------------------------------------------------------------------
+def build_app(L, P, state1, audusd, now_iso, last_run, notes=None):
+    """desks.json. Every figure the app compares comes from here; checks lists anything that doesn't add up."""
+    asof, out, checks = L["last_session"], [], []
+    spy = {s["date"]: s["equity"] for s in L["spy_snapshots"]}
+    for meta in DESKS:
+        d = meta["id"]
+        if d == "old_faithful": bk, cfg = state1, state1["config"]
+        elif d in NEWS_DESKS: bk, cfg = L["news"][d], L["news"][d]["config"]
+        else: bk, cfg = L["books"][d], None
+        pos = []
+        for t, p in bk["positions"].items():
+            last = p["last_close"] if cfg else float(P.M[t].iloc[P.pos[asof]])
+            c = p["avg_cost"]
+            stop, target = (c * .9, c * 1.25) if cfg or d == "dartboard" else (c * .88, c * 1.12) if d == "bargain_bin" else (p["best"] * .85, None) if d == "high_flyer" else (None, None)
+            pos.append({"ticker": t, "qty": p["qty"], "avg_cost": round(c, 4), "close": last, "value": r2(p["qty"] * last), "pnl": r2(p["qty"] * (last - c)),
+                        "stop": stop and r2(stop), "target": target and r2(target), "since": p["entry_date"], "catalyst": p.get("catalyst"), "reason": p.get("reason", "")})
+        snaps = [{k: s.get(k) for k in ("date", "equity", "cash", "drawdown_pct", "audusd", "benchmark")} for s in bk["snapshots"]]
+        if d != "old_faithful":                                      # same SPY yardstick for every league desk
+            rates = {s["date"]: s.get("audusd") for s in L["spy_snapshots"]}
+            for s in snaps: s["benchmark"], s["audusd"] = spy.get(s["date"]), rates.get(s["date"]) or audusd
+        base = next((s for s in snaps if s["date"] == L["start_date"]), None)
+        now = snaps[-1] if snaps else {"date": asof, "equity": START_CASH, "cash": START_CASH, "drawdown_pct": 0, "benchmark": spy.get(asof, START_CASH), "audusd": audusd}
+        if abs(now["cash"] + sum(p["value"] for p in pos) - now["equity"]) > .06: checks.append(meta["name"] + ": cash + shares does not equal total")
+        if snaps and now["date"] != asof: checks.append("%s: last valued %s, the league is at %s" % (meta["name"], now["date"], asof))
+        # queued orders and the latest trades, in plain words
+        q = ["%s %s" % ("Sell" if o["side"] == "sell" else "Buy", o["ticker"]) for o in bk["pending"]]
+        new = [t for t in bk["trades"] if t["date"] == asof]
+        did = ["%s %s%s" % ("Sold" if t["side"] == "sell" else "Bought", t["ticker"], " (%s)" % t["reason"] if t["side"] == "sell" else "") for t in new]
+        brief = ("Kill switch on: no new trades. " if bk["kill_switch"] else "") + ("; ".join(did) if did else "No trades at the last close") + (". Next: " + ", ".join(q) if q else ". Nothing queued") + "."
+        if d == "weather_watcher" and not pos and not q: brief = "In cash: the US market is below its 200-day average. " + brief
+        out.append(dict(meta, backtest=BACKTEST.get(d), base={"date": L["start_date"], "equity": base["equity"] if base else (None if d == "old_faithful" else START_CASH), "audusd": L["start_audusd"]},
+            start={"date": "2026-12-09" if d == "old_faithful" else L["start_date"], "equity": START_CASH, "audusd": cfg["start_audusd"] if cfg else L["start_audusd"]},
+            status=dict(now, positions=len(pos), days=len(snaps), last_run=last_run, kill_switch=bk["kill_switch"], pending=", ".join(q) or None, brief=brief + (" Note: " + "; ".join(notes[d]) + "." if notes and notes.get(d) else ""),
+                        fees_to_date=r2(sum(t["fee"] for t in bk["trades"]))),
+            snapshots=snaps, positions=pos, trades=bk["trades"]))
+    return {"generated": now_iso, "league": {"start_date": L["start_date"], "start_audusd": L["start_audusd"], "asof": asof, "audusd": audusd, "last_run": last_run,
+            "spy": L["spy_snapshots"], "backtest_spy": BACKTEST_SPY, "checks": checks}, "desks": out}
+
+
+# -----------------------------------------------------------------------------
+# SECTION 9 — the one call the daily run makes
+# -----------------------------------------------------------------------------
+def run_league(E, state1, signals, ind, bars, live, audusd, now_iso, event_risk, branch="main", save=True, L=None):
+    """E = the engine.py namespace. state1 = desk 1's state AFTER its own settle()/decide(): read, never changed.
+    event_risk = True when a Fed decision or US CPI release is due within 24 hours. Returns a short report."""
+    L = L or load_league(E)
+    today = E["_ny_now"](now_iso).date()
+    want = sorted((set(UNIVERSE) | set(FUNDS) | set(news_holdings(L)) | set(signals)) - set(bars))
+    start = (today - dt.timedelta(days=460)).isoformat()
+    more, errs = E["fetch_bars"](want + ["SPY"], start, today.isoformat())
+    if errs:                                                         # one retry, then carry on unless a held share is missing
+        again, errs = E["fetch_bars"](sorted(errs), start, today.isoformat()); more.update(again)
+    bars = dict(bars, **E["completed_bars"](more, now_iso))
+    held = {t for b in L["books"].values() for t in list(b["positions"]) + [o["ticker"] for o in b["pending"]]} | set(news_holdings(L)) | {"SPY"}
+    if held - set(bars): raise RuntimeError("no prices for held shares %s: league not moved, it will catch up next run" % sorted(held - set(bars)))
+    P, played = advance_rules(L, bars)
+    for s in L["spy_snapshots"]: s.setdefault("audusd", audusd)
+    ind = dict(ind); need = [t for t in news_holdings(L) if t not in ind]
+    if need:
+        lv, _ = E["fetch_live"](need); ind.update({t: E["indicators"](bars[t], lv.get(t)) for t in need})
+    notes = {d: advance_news(E, L, d, signals, ind, bars, now_iso, audusd, event_risk) for d in NEWS_DESKS}
+    L["last_news_date"] = today.isoformat()
+    app = build_app(L, P, state1, audusd, now_iso, today.isoformat(), notes)
+    saved = save_league(E, L, app, "League run " + today.isoformat(), branch) if save else "not saved (test)"
+    lines = ["%-16s US$%8.2f  %s" % (d["name"], d["status"]["equity"], d["status"]["brief"]) for d in app["desks"]]
+    return {"saved": saved, "played": played, "fetch_errors": errs, "checks": app["league"]["checks"], "lines": lines, "app": app, "L": L}
