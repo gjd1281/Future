@@ -262,6 +262,8 @@
       <details><summary>How this app stays current</summary>
         <ul>
           <li>The desks run each US trading day at 10:41am New York (1:41am Brisbane). Values are from the last finished US close, the same close for every desk.</li>
+          <li>Trades go through at the US close but only show here after the next daily run. Until then the app says "to book".</li>
+          <li>League scores count from the 17 Dec 2026 US close for all ten desks. A$ gains use the same starting exchange rate for every desk and SPY.</li>
           <li>A$ = US$ ÷ that run's AUD/USD rate. Each desk started with US$1,000.</li>
           <li>Every buy or sell costs US$3 brokerage + 0.5% currency fee + 0.1% for price slippage. SPY pays the currency fee once and is never touched.</li>
           <li>Fake money only. Model output, not financial advice.</li>
@@ -276,6 +278,9 @@
    HELPERS — formatting; data text only ever goes in via textContent
    ================================================================= */
 const CHECK = '2027-01-09', TEST_DAYS = 90, STALE_DAYS = 4;
+// LEVEL START (Gavin's OK, 18 Dec 2026): league scores count from this US close, the day the nine newer desks and
+// SPY first bought. Old Faithful already held shares, so counting it from the day before gave it a free head start.
+const LEVEL = '2026-12-17';
 const $ = (id) => document.getElementById(id);
 const bad = (v) => v == null || v === '' || !isFinite(+v);
 const n2 = (v) => Math.abs(+v).toLocaleString('en-AU', {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -294,13 +299,26 @@ const blank = (tb, text, n) => { const tr = make('tr'); cell(tr, text).colSpan =
 let A = null, X = {}, ROWS = [], tab = 'desks', cur = 'old_faithful';   // A = desks.json, X = data.json
 
 /* =================================================================
+   WAITING TRADES — orders fill at a US session, but the books only show them
+   after the next daily run. This says whether that session has closed yet.
+   ================================================================= */
+function waiting(d) {
+  const s = d.status; if (!s.pending) return null;
+  let on = String(s.last_run);                                    // normal run: orders fill on the day of the run
+  if (on <= s.date) { const t = day(s.date); do { t.setDate(t.getDate() + 1); } while (t.getDay() % 6 === 0); on = t.toLocaleDateString('sv-SE'); }   // run made after the close: next weekday
+  const ny = new Date().toLocaleString('sv-SE', {timeZone: 'America/New_York'});      // 'YYYY-MM-DD HH:MM:SS', so it compares as text
+  return {on, closed: ny >= on + ' 16:15', n: s.pending.split(', ').length};
+}
+
+/* =================================================================
    ONE SET OF SUMS — leaderboard, table and desk pages all use these,
    so a figure can never differ between tabs.
    ================================================================= */
 function sums(d) {
   const L = A.league, s = d.status, rate = +s.audusd || +L.audusd, sells = d.trades.filter((t) => t.side === 'sell');
   const v = +s.equity / rate, spyUsd = L.spy.length ? +L.spy.at(-1).equity : 1000;
-  const joined = !bad(d.base.equity), baseA = joined ? +d.base.equity / +d.base.audusd : null, start = +L.spy[0].equity / +L.start_audusd;
+  const lv = d.id === 'old_faithful' && d.snapshots.find((x) => x.date === LEVEL), from = lv ? +lv.equity : d.base.equity;   // see LEVEL; the other desks still held US$1,000 cash that day
+  const joined = !bad(from), baseA = joined ? +from / +d.base.audusd : null, start = +L.spy[0].equity / +L.start_audusd;
   const spyPct = (spyUsd / rate / start - 1) * 100;
   const own = +d.start.equity / +d.start.audusd, bench = +s.benchmark / rate;
   return {d, rate, value: v, cash: +s.cash / rate, spyPct, gain: joined ? (v / baseA - 1) * 100 : null, gainA: joined ? v - baseA : null,
@@ -316,8 +334,9 @@ function sums(d) {
 function drawDesks() {
   const L = A.league, spyPct = ROWS[0].spyPct, lb = $('lb'), tb = $('sbs'), bt = $('bt');
   const going = ROWS.some((r) => r.d.trades.some((t) => t.date > L.start_date));
-  set('lbnote', going ? `Gain in A$ since the ${short(L.start_date)} US close, after all fees. Every desk is counted from that same day.`
-                      : `All ten line up level from the ${short(L.start_date)} US close. Their first trades fill at the next US close.`);
+  set('lbnote', going ? `Gain in A$ after all fees. All ten count from the ${short(LEVEL)} US close, when the first trades filled.`
+    : ROWS.some((r) => (waiting(r.d) || {}).closed) ? `The first trades went through at the ${short(LEVEL)} US close. They show here after the next daily run, and all ten count from that close.`
+    : `All ten count from the ${short(LEVEL)} US close, when the first trades fill.`);
   const span = Math.max(1, ...ROWS.map((r) => Math.abs(r.gain || 0)), Math.abs(spyPct));
   const line = (rank, name, sub, right1, right2, g, id) => {
     const li = make('li'), box = make(id ? 'button' : 'div', null, 'desk' + (id ? '' : ' spy')), mid = make('span'), num = make('span', null, 'nums');
@@ -333,7 +352,8 @@ function drawDesks() {
   const spyLine = () => { line('', 'SPY', 'The US market', pct(spyPct), 'the one to beat', spyPct, null); spyDone = true; };
   ROWS.forEach((r, i) => {
     if (!spyDone && going && (r.gain ?? 0) < spyPct) spyLine();
-    line(going ? String(i + 1) : '–', r.d.name, r.d.style, pct(r.gain ?? 0), aud(r.value), r.gain ?? 0, r.d.id);
+    const w = waiting(r.d);
+    line(going ? String(i + 1) : '–', r.d.name, r.d.style + (w && w.closed ? ` · ${w.n} trade${w.n > 1 ? 's' : ''} to book` : ''), pct(r.gain ?? 0), aud(r.value), r.gain ?? 0, r.d.id);
     const tr = make('tr'); cell(tr, r.d.name); cell(tr, n2(r.value), 'n'); cell(tr, pct(r.gain ?? 0), 'n', r.gain); cell(tr, pct(r.vsSpy ?? 0), 'n', r.vsSpy);
     cell(tr, String(r.d.positions.length), 'n'); cell(tr, n2(r.cash), 'n'); cell(tr, String(r.closed), 'n');
     cell(tr, r.closed ? Math.round(r.wins / r.closed * 100) + '%' : '—', 'n'); cell(tr, n2(r.fees), 'n'); cell(tr, r.worst.toFixed(1) + '%', 'n'); tb.append(tr);
@@ -384,7 +404,8 @@ function drawHero() {
 function drawDesk() {
   const r = ROWS.find((x) => x.d.id === cur), d = r.d, s = d.status;
   set('dname', `${d.name}: ${d.style.toLowerCase()}`); set('how', d.how); set('exits', d.exits); set('exits2', d.exits); set('lgname', d.name);
-  set('brief', s.brief);
+  const w = waiting(d), done = w && w.closed ? `Went through at the ${short(w.on)} US close, booked at the next daily run: ${s.pending}.` : '';
+  set('brief', done || s.brief);
   const look = cur === 'old_faithful' && X.briefing && X.briefing.outlook; $('ahead').hidden = !look; if (look) set('outlook', X.briefing.outlook);
   set('winrate', r.closed ? Math.round(r.wins / r.closed * 100) + '%' : 'None yet'); set('wins', r.wins); set('closed', r.closed);
   set('fees', aud(r.fees)); set('fills', d.trades.length); set('cash', aud(r.cash)); set('npos', d.positions.length);
@@ -398,7 +419,7 @@ function drawDesk() {
   if (!d.positions.length) blank(tb, 'Nothing held yet.', 7);
   d.positions.forEach((p) => { const tr = make('tr'), pl = +p.pnl / r.rate; cell(tr, p.ticker); cell(tr, sgn(pl), 'n', pl); cell(tr, n2(p.avg_cost), 'n'); cell(tr, n2(p.close), 'n');
     cell(tr, bad(p.stop) ? '—' : n2(p.stop), 'n'); cell(tr, bad(p.target) ? '—' : n2(p.target), 'n'); cell(tr, p.reason || '—'); tb.append(tr); });
-  set('pending', s.pending ? 'Queued for the next US session: ' + s.pending + '.' : 'Nothing queued.');
+  set('pending', done || (w ? `Queued for the ${short(w.on)} US session: ${s.pending}.` : 'Nothing queued.'));
   // Trades, newest first
   const tt = $('trades'); tt.replaceChildren();
   if (!d.trades.length) blank(tt, 'No trades yet.', 5);
