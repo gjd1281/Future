@@ -1,5 +1,5 @@
 # =============================================================================
-# engine/league.py  —  THE TEN-DESK LEAGUE, league engine v1.0
+# engine/league.py  —  THE TEN-DESK LEAGUE, league engine v1.1
 # -----------------------------------------------------------------------------
 # WHAT: runs nine extra FAKE-MONEY desks beside Gavin Duffy's original US share
 #       desk, so ten trading styles race each other and SPY. US$1,000 each.
@@ -16,13 +16,18 @@
 # TIMING: a rule looks at a finished day's close and trades the NEXT session
 #   (stops and take-profits at its open, everything else at its close), so no
 #   desk ever uses a price it could not have known.
+# v1.1 (18 Dec 2026, Gavin's OK): league gains count from LEVEL_DATE's close, the
+#   day desks 2-10 and SPY first bought. v1.0 counted desk 1 from the day before,
+#   so it banked one day's move while the rest sat in cash. Scoring only: no
+#   trade, price, fee or trading rule changed. index.html uses the same date.
 # NEVER talks to a broker. Fake money only.
 # =============================================================================
 import copy, json, random, base64, datetime as dt
 import numpy as np
 import pandas as pd
 
-LEAGUE_VERSION = "1.0"
+LEAGUE_VERSION = "1.1"
+LEVEL_DATE = "2026-12-17"          # every desk's league gain counts from this US close
 COST = {"brokerage": 3.0, "fx": 0.005, "slip": 0.001, "min_trade": 100.0, "kill": 0.35}
 START_CASH = 1000.0
 
@@ -377,7 +382,9 @@ def build_app(L, P, state1, audusd, now_iso, last_run, notes=None):
         if d != "old_faithful":                                      # same SPY yardstick for every league desk
             rates = {s["date"]: s.get("audusd") for s in L["spy_snapshots"]}
             for s in snaps: s["benchmark"], s["audusd"] = spy.get(s["date"]), rates.get(s["date"]) or audusd
-        base = next((s for s in snaps if s["date"] == L["start_date"]), None)
+        # Level start: desk 1 counts from its value at LEVEL_DATE's close. The rest still held US$1,000 cash going into
+        # that close, so their start_date value is already right. Before LEVEL_DATE is booked, desk 1 falls back to start_date.
+        base = next((s for day in ([LEVEL_DATE] if d == "old_faithful" else []) + [L["start_date"]] for s in snaps if s["date"] == day), None)
         now = snaps[-1] if snaps else {"date": asof, "equity": START_CASH, "cash": START_CASH, "drawdown_pct": 0, "benchmark": spy.get(asof, START_CASH), "audusd": audusd}
         if abs(now["cash"] + sum(p["value"] for p in pos) - now["equity"]) > .06: checks.append(meta["name"] + ": cash + shares does not equal total")
         if snaps and now["date"] != asof: checks.append("%s: last valued %s, the league is at %s" % (meta["name"], now["date"], asof))
@@ -387,7 +394,7 @@ def build_app(L, P, state1, audusd, now_iso, last_run, notes=None):
         did = ["%s %s%s" % ("Sold" if t["side"] == "sell" else "Bought", t["ticker"], " (%s)" % t["reason"] if t["side"] == "sell" else "") for t in new]
         brief = ("Kill switch on: no new trades. " if bk["kill_switch"] else "") + ("; ".join(did) if did else "No trades at the last close") + (". Next: " + ", ".join(q) if q else ". Nothing queued") + "."
         if d == "weather_watcher" and not pos and not q: brief = "In cash: the US market is below its 200-day average. " + brief
-        out.append(dict(meta, backtest=BACKTEST.get(d), base={"date": L["start_date"], "equity": base["equity"] if base else (None if d == "old_faithful" else START_CASH), "audusd": L["start_audusd"]},
+        out.append(dict(meta, backtest=BACKTEST.get(d), base={"date": LEVEL_DATE, "equity": base["equity"] if base else (None if d == "old_faithful" else START_CASH), "audusd": L["start_audusd"]},
             start={"date": "2026-12-09" if d == "old_faithful" else L["start_date"], "equity": START_CASH, "audusd": cfg["start_audusd"] if cfg else L["start_audusd"]},
             status=dict(now, positions=len(pos), days=len(snaps), last_run=last_run, kill_switch=bk["kill_switch"], pending=", ".join(q) or None, brief=brief + (" Note: " + "; ".join(notes[d]) + "." if notes and notes.get(d) else ""),
                         fees_to_date=r2(sum(t["fee"] for t in bk["trades"]))),
