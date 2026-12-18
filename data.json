@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-17T19:21:33.393671-05:00",
+ "generated": "2026-12-18T10:43:14-05:00",
  "status": {
   "date": "2026-12-17",
   "equity": 1000.66,
@@ -7,16 +7,16 @@
   "benchmark": 987.3,
   "drawdown_pct": 0.0,
   "positions": 3,
-  "audusd": 0.64495,
-  "equity_aud": 1551.53,
-  "benchmark_aud": 1530.81,
+  "audusd": 0.64591,
+  "equity_aud": 1549.23,
+  "benchmark_aud": 1528.54,
   "start_aud": 1520.5,
   "days": 8,
-  "last_run": "2026-12-17",
+  "last_run": "2026-12-18",
   "kill_switch": false,
   "pending": "None",
-  "brief": "Stocks (fake, 17 Dec close): A$1,551.53 (US$1,000.66) vs SPY A$1,530.81 — ahead A$20.72. No trades: nothing was queued. Fees to date A$21.60.",
-  "money_line": "Cash A$0.02 (US$0.01) | shares A$1,551.52 | total A$1,551.53 (US$1,000.66) | fees today A$0.00 | to date A$21.60 (US$13.93)",
+  "brief": "Stocks (fake, 17 Dec close): A$1,549.23 (US$1,000.66) vs SPY A$1,528.54 — ahead A$20.69. No trades: all 3 slots full, so Carnival was passed up. Fees to date A$21.57. Engine file was wiped again; restored OK.",
+  "money_line": "Cash A$0.02 (US$0.01) | shares A$1,549.21 | total A$1,549.23 (US$1,000.66) | fees today A$0.00 | to date A$21.57 (US$13.93)",
   "fees_to_date": 13.93
  },
  "snapshots": [
@@ -107,9 +107,9 @@
    "benchmark": 987.3,
    "drawdown_pct": 0.0,
    "positions": 3,
-   "audusd": 0.64495,
-   "equity_aud": 1551.53,
-   "benchmark_aud": 1530.81,
+   "audusd": 0.64591,
+   "equity_aud": 1549.23,
+   "benchmark_aud": 1528.54,
    "start_aud": 1520.5
   }
  ],
@@ -190,8 +190,8 @@
   }
  ],
  "briefing": {
-  "date": "2026-12-17",
-  "outlook": "Brisbane is 15 hours ahead of New York.\nTonight after the close, call 4:30pm ET (7:30am Fri Brisbane): Micron reports. It is the week's big test of AI spending and can move chip and AI shares, including Old Faithful's SNPS. Nike reports the same evening.\nFri 18 Dec: Bank of Japan decision during Tokyo time. 10:00am ET (1:00am Sat Brisbane): final University of Michigan consumer sentiment. It is also triple witching, the big quarterly options expiry, so expect heavy volume and choppier prices into the 4:00pm ET close (7:00am Sat Brisbane).\nMon 21 and Tue 22 Dec: no major US data that I found. Wed 23 Dec: GDP and PCE inflation, the Fed's preferred gauge. Thu 24 Dec is an early close and Fri 25 Dec is shut. The next Fed decision is 27 January.\nWhat would make Old Faithful sell early: NAVN closing at or below US$30.92 (sells at the next open), or closing under its 10-day average, about US$31.06 and moving daily (sells at the following day's close). SNPS below about US$433.87 or DNTH below about US$93.44 would do the same. Bad company news that takes a score to -0.3 or lower also triggers a sale.\nWhat it would buy next: nothing until a holding is sold. If one goes, roughly US$200 to US$245 would be free after the US$100 reserve, enough for one fresh earnings beat that is up 5-25% and above its 10-day average."
+  "date": "2026-12-18",
+  "outlook": "Brisbane is 15 hours ahead of New York.\nToday into the 4:00pm ET close (7:00am Sat Brisbane): the big quarterly options expiry plus index fund reshuffles, so expect heavy volume and possibly jumpy closing prices. Today's queued orders on the other desks fill at that close.\nMon 21 Dec: only a minor activity index at 8:30am ET (11:30pm Brisbane). Tue 22 Dec: consumer confidence, Paychex results before the open and KB Home after the close.\nWed 23 Dec, 8:30am ET (11:30pm Brisbane): the big one. PCE inflation (core expected at 3.3% a year), final third-quarter GDP and durable goods. With yields near 5%, a hot number could hit shares hard. It counts in this trial as inflation news, but Fast Learner's hold-a-third-in-cash rule is written for CPI and Fed days only.\nThu 24 Dec closes early at 1:00pm ET (4:00am Fri Brisbane). Fri 25 Dec is shut. The next Fed decision is 27 January.\nWhat would make Old Faithful sell early: NAVN closing at or below US$30.92 (sells at the next open), or closing under its 10-day average, about US$31.21 and moving daily (sells at the following day's close). SNPS below about US$438.71 or DNTH below about US$95.21 would do the same. Bad company news that takes a score to -0.3 or lower also triggers a sale.\nWhat it would buy next: nothing until a holding is sold. If one goes, roughly US$200 to US$255 would be free after the US$100 reserve, enough for one fresh earnings beat that is up 5-25% and above its 10-day average."
  },
  "ideas": [
   {
