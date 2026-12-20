@@ -1,5 +1,5 @@
 # =============================================================================
-# paper_desk_us/engine.py  —  US SHORT-TERM MOVERS PAPER DESK, engine v5.0.2
+# paper_desk_us/engine.py  —  US SHORT-TERM MOVERS PAPER DESK, engine v5.1.0
 # -----------------------------------------------------------------------------
 # WHAT: the rules engine for Gavin Duffy's FAKE-MONEY US share trial
 #       (US$1,000 start, 9 Dec 2026, 3-month test). It never talks to a broker.
@@ -26,6 +26,16 @@
 #                    (US$100), both when queued and when they fill, so a
 #                    fresh earnings idea can still be afforded. Holdings,
 #                    sells and sizes are untouched.
+#   v5.1.0 (21 Dec 2026, Gavin: "Yeah, okay, do it"): DIVIDENDS - a share held
+#                    at the close before its ex-dividend date now pays its cash
+#                    dividend into the book, less 15% US withholding tax (config
+#                    dividend_withholding_pct: what an Australian with a W-8BEN
+#                    pays). The SPY yardstick is paid the same way, so the race
+#                    stays fair. Before this, SPY's price drop on an ex-date
+#                    counted as a loss and nobody got the cash. The amount per
+#                    share is read from EODHD's own adjusted closes, so there is
+#                    no extra fetch. Every payment is listed in
+#                    state["dividends"]. Buy/sell rules, sizes and fees untouched.
 #
 # RULES (all read from state["config"]):
 #   BUY   catalyst on the buy list, today's move +5% to +25% (live vs previous
@@ -44,6 +54,8 @@
 # PRICES: EODHD via Composio (run_composio_tool must exist in globals — the
 #   daily run exec()s this file inside the workbench). Raw prices for fills,
 #   adjusted closes for indicators; held shares rescale on splits.
+#   v5.1: dividends are worked out from the same adjusted closes
+#   (dividend_per_share), credited at the ex-date close.
 # MONEY: the book is kept in US$. A position's avg_cost INCLUDES its buy
 #   brokerage and FX fee, so stop/take-profit levels and P&L are net of fees.
 # =============================================================================
@@ -53,7 +65,7 @@ import datetime as dt
 from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor
 
-ENGINE_VERSION = "5.0.2"
+ENGINE_VERSION = "5.1.0"
 NY = ZoneInfo("America/New_York")
 
 # Config keys added in v5, with their defaults. migrate_config() adds any that
@@ -61,6 +73,7 @@ NY = ZoneInfo("America/New_York")
 V5_DEFAULTS = {
     "fx_fee_pct": 0.005,                                   # 0.5% per conversion
     "cash_reserve": 100,                                   # v5.0.2: US$ kept back from new buys
+    "dividend_withholding_pct": 0.15,                      # v5.1: US tax kept from dividends (W-8BEN rate)
     "buy_catalysts": ["earnings_guidance", "earnings_beat"],
     "risk_per_trade_pct": 0.03,                            # 3% of equity per idea...
     "atr_mult": 2.0,                                       # ...against a 2 x ATR14 swing
@@ -468,14 +481,78 @@ def _apply_splits(state, bars, asof, events):
                 events.append("SPLIT %s on %s: x%.4f shares" % (t, cur["date"], ratio))
 
 
+# A dividend shifts the adjustment factor by its share of the price: between
+# 0.02% (smaller is rounding noise) and 10% (bigger is a split or a one-off).
+DIV_MIN, DIV_MAX = 0.0002, 0.10
+
+
+def dividend_per_share(prev, cur):
+    '''NEW in v5.1. Cash dividend per share going ex on cur's date, read from
+    EODHD's adjusted closes. On an ex-date every earlier adjusted close is
+    scaled by (1 - dividend / previous close), so with g = adj_close / close:
+        dividend = previous close x (1 - g_prev / g_cur)
+    Returns 0.0 on a normal day, on a split (handled by _apply_splits) and on
+    rounding noise.'''
+    try:
+        g_prev = prev["adj_close"] / prev["close"]
+        g_cur = cur["adj_close"] / cur["close"]
+        cut = 1 - g_prev / g_cur
+    except (KeyError, TypeError, ZeroDivisionError):
+        return 0.0
+    return prev["close"] * cut if DIV_MIN < cut < DIV_MAX else 0.0
+
+
+def _pay_dividends(state, bars, asof, events):
+    '''NEW in v5.1. Pay each holding, and the SPY yardstick, every dividend that
+    went ex after it was bought, up to asof. A share bought at a close is owed
+    dividends going ex from the next session on; one sold at an ex-date's open
+    is still owed (it was held at the record close). Each holding keeps a
+    div_through date, so a re-run or a missed day never pays twice or skips one.
+    The cash lands in the book at the ex-date (real money arrives on the pay
+    date a few weeks later; the amount is the same).'''
+    wh = state["config"].get("dividend_withholding_pct", 0.15)
+    log = state.setdefault("dividends", [])
+
+    def owed(t, qty, since):
+        bt = [b for b in bars.get(t, []) if b["date"] <= asof]
+        got, last = [], since
+        for prev, cur in zip(bt[:-1], bt[1:]):
+            if cur["date"] <= since:
+                continue
+            last = cur["date"]
+            d = dividend_per_share(prev, cur)
+            if d > 0:
+                gross = qty * d
+                got.append({"date": cur["date"], "ticker": t, "qty": round(qty, 6), "per_share": round(d, 4),
+                            "gross": _r2(gross), "tax": _r2(gross - _r2(gross * (1 - wh))), "net": _r2(gross * (1 - wh))})
+        return got, last                      # no bars (failed fetch): last stays put, tried again next run
+
+    for t, p in state["positions"].items():
+        got, p["div_through"] = owed(t, p["qty"], p.get("div_through", p["entry_date"]))
+        for g in got:
+            state["cash"] = _r2(state["cash"] + g["net"])
+            p["dividends"] = _r2(p.get("dividends", 0) + g["net"])
+            log.append(g)
+            events.append("DIVIDEND %s ex %s: US$%.4f a share x %s = US$%.2f, less US$%.2f US tax = US$%.2f"
+                          % (t, g["date"], g["per_share"], g["qty"], g["gross"], g["tax"], g["net"]))
+    bm = state["benchmark"]
+    if not bm.get("pending") and bm.get("qty"):
+        got, bm["div_through"] = owed(bm["ticker"], bm["qty"], bm.get("div_through", bm["date"]))
+        for g in got:
+            bm["dividends"] = _r2(bm.get("dividends", 0) + g["net"])
+            events.append("YARDSTICK DIVIDEND %s ex %s: US$%.4f a share = US$%.2f after US tax"
+                          % (bm["ticker"], g["date"], g["per_share"], g["net"]))
+
+
 def settle(state, bars, asof, audusd=None):
     '''Bring the book up to date with completed sessions up to asof:
-    fills -> splits -> stop/take-profit checks -> next-open fills -> marks ->
-    kill switch -> snapshot. v5: the snapshot also carries the AUD/USD rate
+    splits -> dividends -> fills -> stop/take-profit checks -> next-open fills ->
+    dividends on anything just bought -> marks -> kill switch -> snapshot. v5: the snapshot also carries the AUD/USD rate
     and A$ values (audusd = US$ per A$1, from fetch_fx). Returns events.'''
     cfg = state["config"]
     events = []
     _apply_splits(state, bars, asof, events)
+    _pay_dividends(state, bars, asof, events)              # v5.1: before fills, so an ex-date open sale still gets paid
     _fill_pass(state, bars, asof, events)
 
     # stop-loss / take-profit on each completed close since last checked
@@ -499,6 +576,7 @@ def settle(state, bars, asof, audusd=None):
                 events.append("TAKE-PROFIT hit %s on %s close %.4f" % (t, b["date"], b["close"]))
                 break
     _fill_pass(state, bars, asof, events, only_open=True)  # a missed day's next-open fill
+    _pay_dividends(state, bars, asof, events)              # v5.1: shares (or SPY) bought in this catch-up
 
     # mark every holding at its latest completed close
     for t, p in state["positions"].items():
@@ -521,7 +599,7 @@ def settle(state, bars, asof, audusd=None):
         bench = bm["cash"]
     else:
         sb = _last_bar_upto(bars.get(bm["ticker"], []), asof)
-        bench = bm["qty"] * sb["close"] if sb else bm["cash"]
+        bench = (bm["qty"] * sb["close"] if sb else bm["cash"]) + bm.get("dividends", 0)   # v5.1: SPY's dividends count too
 
     rate = audusd or state.get("audusd") or cfg.get("start_audusd", 0.65768)
     snap = {"date": asof, "equity": _r2(equity), "cash": _r2(state["cash"]),

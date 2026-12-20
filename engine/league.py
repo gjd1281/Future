@@ -1,5 +1,5 @@
 # =============================================================================
-# engine/league.py  —  THE TEN-DESK LEAGUE, league engine v1.1
+# engine/league.py  —  THE TEN-DESK LEAGUE, league engine v1.2
 # -----------------------------------------------------------------------------
 # WHAT: runs nine extra FAKE-MONEY desks beside Gavin Duffy's original US share
 #       desk, so ten trading styles race each other and SPY. US$1,000 each.
@@ -20,15 +20,22 @@
 #   day desks 2-10 and SPY first bought. v1.0 counted desk 1 from the day before,
 #   so it banked one day's move while the rest sat in cash. Scoring only: no
 #   trade, price, fee or trading rule changed. index.html uses the same date.
+# v1.2 (21 Dec 2026, Gavin: "Yeah, okay, do it"): DIVIDENDS. Desks 4-10 and the
+#   SPY yardstick are paid each holding's cash dividend at its ex-date, less 15%
+#   US withholding tax, read from the adjusted closes (dividend_cut). Desks 1-3
+#   get the same through engine.py v5.1. Before this, an ex-date price drop
+#   counted as a loss. Trading rules, fees and scoring dates are untouched.
 # NEVER talks to a broker. Fake money only.
 # =============================================================================
 import copy, json, random, base64, datetime as dt
 import numpy as np
 import pandas as pd
 
-LEAGUE_VERSION = "1.1"
+LEAGUE_VERSION = "1.2"
 LEVEL_DATE = "2026-12-17"          # every desk's league gain counts from this US close
-COST = {"brokerage": 3.0, "fx": 0.005, "slip": 0.001, "min_trade": 100.0, "kill": 0.35}
+COST = {"brokerage": 3.0, "fx": 0.005, "slip": 0.001, "min_trade": 100.0, "kill": 0.35,
+        "div_tax": 0.15}                 # v1.2: US tax kept from dividends (W-8BEN rate), same as engine.py
+DIV_MIN, DIV_MAX = 0.0002, 0.10          # v1.2: same dividend band as engine.py (outside it: noise or a split)
 START_CASH = 1000.0
 
 # ---- What the price-rule desks may buy --------------------------------------
@@ -155,6 +162,27 @@ def _fill(bk, P, i):
             _trade(bk, date, t, "buy", qty, px, o["reason"])
     bk["pending"] = keep
 
+def dividend_cut(P, t, i):
+    """v1.2: cash dividend per share going ex on day i, read from the adjusted closes
+    (F = close / adjusted, so a dividend lowers F by its share of the previous close).
+    The same sum as engine.py's dividend_per_share. 0.0 when there is none; always 0.0
+    for a total_return back-test panel, whose prices already include dividends."""
+    if not i or t not in P.F.columns: return 0.0
+    f0, f1 = float(P.F[t].iloc[i - 1]), float(P.F[t].iloc[i])
+    if not (f0 > 0 and f1 > 0): return 0.0
+    cut = 1 - f1 / f0
+    return float(P.M[t].iloc[i - 1]) * cut if DIV_MIN < cut < DIV_MAX else 0.0
+
+def _pay_dividends(bk, P, i):
+    """v1.2: every holding owned at the previous close is paid its dividend going ex today."""
+    for t, p in bk["positions"].items():
+        d = dividend_cut(P, t, i)
+        if d <= 0: continue
+        gross = p["qty"] * d; net = r2(gross * (1 - COST["div_tax"]))
+        bk["cash"] = r2(bk["cash"] + net)
+        bk.setdefault("dividends", []).append({"date": P.dates[i], "ticker": t, "qty": round(p["qty"], 6), "per_share": round(d, 4),
+                                               "gross": r2(gross), "tax": r2(gross - net), "net": net})
+
 def _value(bk, P, i):
     return bk["cash"] + sum(p["qty"] * float(P.M.at[P.dates[i], t]) for t, p in bk["positions"].items())
 
@@ -244,6 +272,7 @@ def step(desk, bk, P, i, seed="gavin", kill=True):
         for t, p in bk["positions"].items():
             k = float(P.F[t].iloc[i - 1] / P.F[t].iloc[i])
             if k > 1.5 or k < .67: p["qty"] *= k; p["avg_cost"] /= k; p["best"] /= k
+        _pay_dividends(bk, P, i)                           # v1.2: before fills, so an open sale today is still paid
     _fill(bk, P, i)
     eq = _value(bk, P, i); bk["peak"] = max(bk["peak"], eq); dd = 1 - eq / bk["peak"]
     bk["snapshots"].append({"date": date, "equity": r2(eq), "cash": r2(bk["cash"]), "drawdown_pct": r2(dd * 100), "positions": len(bk["positions"])})
@@ -330,9 +359,12 @@ def advance_rules(L, bars):
         if d < L["start_date"] or d <= first: continue
         for desk in RULES: step(desk, L["books"][desk], P, i)
         px = float(P.M["SPY"].iloc[i])
+        if L["spy"]["qty"] and d > L["spy"]["date"]:                 # v1.2: the yardstick is paid SPY's dividends too
+            dv = dividend_cut(P, "SPY", i)
+            if dv > 0: L["spy"]["dividends"] = r2(L["spy"].get("dividends", 0) + L["spy"]["qty"] * dv * (1 - COST["div_tax"]))
         if L["spy"]["qty"] is None and d > L["start_date"]:          # SPY buys with the desks' first fills, 0.5% currency fee
             L["spy"] = {"qty": START_CASH * (1 - COST["fx"]) / px, "date": d, "price": px}
-        L["spy_snapshots"].append({"date": d, "equity": r2(L["spy"]["qty"] * px if L["spy"]["qty"] else START_CASH)})
+        L["spy_snapshots"].append({"date": d, "equity": r2(L["spy"]["qty"] * px + L["spy"].get("dividends", 0) if L["spy"]["qty"] else START_CASH)})
         L["last_session"] = d; played.append(d)
     return P, played
 
@@ -397,7 +429,7 @@ def build_app(L, P, state1, audusd, now_iso, last_run, notes=None):
         out.append(dict(meta, backtest=BACKTEST.get(d), base={"date": LEVEL_DATE, "equity": base["equity"] if base else (None if d == "old_faithful" else START_CASH), "audusd": L["start_audusd"]},
             start={"date": "2026-12-09" if d == "old_faithful" else L["start_date"], "equity": START_CASH, "audusd": cfg["start_audusd"] if cfg else L["start_audusd"]},
             status=dict(now, positions=len(pos), days=len(snaps), last_run=last_run, kill_switch=bk["kill_switch"], pending=", ".join(q) or None, brief=brief + (" Note: " + "; ".join(notes[d]) + "." if notes and notes.get(d) else ""),
-                        fees_to_date=r2(sum(t["fee"] for t in bk["trades"]))),
+                        fees_to_date=r2(sum(t["fee"] for t in bk["trades"])), dividends_to_date=r2(sum(g["net"] for g in bk.get("dividends", [])))),
             snapshots=snaps, positions=pos, trades=bk["trades"]))
     return {"generated": now_iso, "league": {"start_date": L["start_date"], "start_audusd": L["start_audusd"], "asof": asof, "audusd": audusd, "last_run": last_run,
             "spy": L["spy_snapshots"], "backtest_spy": BACKTEST_SPY, "checks": checks}, "desks": out}
