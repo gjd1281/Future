@@ -1,22 +1,22 @@
 {
- "generated": "2026-12-18T10:43:14-05:00",
+ "generated": "2026-12-21T10:42:57-05:00",
  "status": {
-  "date": "2026-12-17",
-  "equity": 1000.66,
+  "date": "2026-12-18",
+  "equity": 1021.09,
   "cash": 0.01,
-  "benchmark": 987.3,
+  "benchmark": 1001.35,
   "drawdown_pct": 0.0,
   "positions": 3,
-  "audusd": 0.64591,
-  "equity_aud": 1549.23,
-  "benchmark_aud": 1528.54,
+  "audusd": 0.64876,
+  "equity_aud": 1573.91,
+  "benchmark_aud": 1543.49,
   "start_aud": 1520.5,
-  "days": 8,
-  "last_run": "2026-12-18",
+  "days": 9,
+  "last_run": "2026-12-21",
   "kill_switch": false,
   "pending": "None",
-  "brief": "Stocks (fake, 17 Dec close): A$1,549.23 (US$1,000.66) vs SPY A$1,528.54 — ahead A$20.69. No trades: all 3 slots full, so Carnival was passed up. Fees to date A$21.57. Engine file was wiped again; restored OK.",
-  "money_line": "Cash A$0.02 (US$0.01) | shares A$1,549.21 | total A$1,549.23 (US$1,000.66) | fees today A$0.00 | to date A$21.57 (US$13.93)",
+  "brief": "Stocks (fake, 18 Dec close): A$1,573.91 (US$1,021.09) vs SPY A$1,543.49 — ahead A$30.42. No trades. Navan fell 5.5% this morning, wiping out the lead for now. Fees to date A$21.47. Engine file restored OK.",
+  "money_line": "Cash A$0.02 (US$0.01) | shares A$1,573.89 | total A$1,573.91 (US$1,021.09) | fees today A$0.00 | to date A$21.47 (US$13.93)",
   "fees_to_date": 13.93
  },
  "snapshots": [
@@ -101,15 +101,27 @@
    "start_aud": 1520.5
   },
   {
-   "date": "2026-12-17",
-   "equity": 1000.66,
-   "cash": 0.01,
+   "audusd": 0.64591,
    "benchmark": 987.3,
+   "benchmark_aud": 1528.54,
+   "cash": 0.01,
+   "date": "2026-12-17",
+   "drawdown_pct": 0,
+   "equity": 1000.66,
+   "equity_aud": 1549.23,
+   "positions": 3,
+   "start_aud": 1520.5
+  },
+  {
+   "date": "2026-12-18",
+   "equity": 1021.09,
+   "cash": 0.01,
+   "benchmark": 1001.35,
    "drawdown_pct": 0.0,
    "positions": 3,
-   "audusd": 0.64591,
-   "equity_aud": 1549.23,
-   "benchmark_aud": 1528.54,
+   "audusd": 0.64876,
+   "equity_aud": 1573.91,
+   "benchmark_aud": 1543.49,
    "start_aud": 1520.5
   }
  ],
@@ -118,27 +130,27 @@
    "ticker": "DNTH",
    "qty": 3.3606,
    "avg_cost": 99.5717,
-   "close": 105.11,
-   "value": 353.23,
-   "pnl": 18.61,
+   "close": 103.12,
+   "value": 346.55,
+   "pnl": 11.92,
    "catalyst": "biotech"
   },
   {
    "ticker": "NAVN",
    "qty": 9.499,
    "avg_cost": 34.359,
-   "close": 31.69,
-   "value": 301.02,
-   "pnl": -25.35,
+   "close": 34.04,
+   "value": 323.35,
+   "pnl": -3.03,
    "catalyst": "earnings_guidance"
   },
   {
    "ticker": "SNPS",
    "qty": 0.7303,
    "avg_cost": 464.1842,
-   "close": 474.32,
-   "value": 346.4,
-   "pnl": 7.4,
+   "close": 480.88,
+   "value": 351.19,
+   "pnl": 12.19,
    "catalyst": "earnings_guidance"
   }
  ],
@@ -190,8 +202,8 @@
   }
  ],
  "briefing": {
-  "date": "2026-12-18",
-  "outlook": "Brisbane is 15 hours ahead of New York.\nToday into the 4:00pm ET close (7:00am Sat Brisbane): the big quarterly options expiry plus index fund reshuffles, so expect heavy volume and possibly jumpy closing prices. Today's queued orders on the other desks fill at that close.\nMon 21 Dec: only a minor activity index at 8:30am ET (11:30pm Brisbane). Tue 22 Dec: consumer confidence, Paychex results before the open and KB Home after the close.\nWed 23 Dec, 8:30am ET (11:30pm Brisbane): the big one. PCE inflation (core expected at 3.3% a year), final third-quarter GDP and durable goods. With yields near 5%, a hot number could hit shares hard. It counts in this trial as inflation news, but Fast Learner's hold-a-third-in-cash rule is written for CPI and Fed days only.\nThu 24 Dec closes early at 1:00pm ET (4:00am Fri Brisbane). Fri 25 Dec is shut. The next Fed decision is 27 January.\nWhat would make Old Faithful sell early: NAVN closing at or below US$30.92 (sells at the next open), or closing under its 10-day average, about US$31.21 and moving daily (sells at the following day's close). SNPS below about US$438.71 or DNTH below about US$95.21 would do the same. Bad company news that takes a score to -0.3 or lower also triggers a sale.\nWhat it would buy next: nothing until a holding is sold. If one goes, roughly US$200 to US$255 would be free after the US$100 reserve, enough for one fresh earnings beat that is up 5-25% and above its 10-day average."
+  "date": "2026-12-21",
+  "outlook": "Brisbane is 15 hours ahead of New York. It is a short week.\nToday: the US House may vote on tighter AI chip export limits to China. That could move chip shares, including Old Faithful's SNPS.\nTue 22 Dec, 10:00am ET (1:00am Wed Brisbane): consumer confidence. Paychex reports before the open and KB Home after the close.\nWed 23 Dec, 8:30am ET (11:30pm Wed Brisbane): the big one. PCE inflation for November (core expected +0.2% on the month) and final third-quarter GDP. With the 10-year yield about 5%, a hot number could hit shares hard.\nThu 24 Dec closes early at 1:00pm ET (4:00am Fri Brisbane). Fri 25 Dec is shut. The next Fed decision is 27 January.\nWhat would make Old Faithful sell early: NAVN closing at or below US$30.92 (sells at the next open), or closing under its 10-day average, about US$31.64 and moving daily (sells at the following day's close). SNPS below about US$446.15 or DNTH below about US$96.88 would do the same. Bad company news that takes a score to -0.3 or lower also triggers a sale.\nWhat it would buy next: nothing until a holding is sold. If one goes, roughly US$200 to US$245 would be free after the US$100 reserve, enough for one fresh earnings beat that is up 5-25% and above its 10-day average. Few companies report this week, so a quiet few days is likely."
  },
  "ideas": [
   {
