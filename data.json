@@ -1,22 +1,22 @@
 {
- "generated": "2026-12-21T10:42:57-05:00",
+ "generated": "2026-12-22T10:43:05-05:00",
  "status": {
-  "date": "2026-12-18",
-  "equity": 1021.09,
+  "date": "2026-12-21",
+  "equity": 988.71,
   "cash": 0.01,
-  "benchmark": 1001.35,
-  "drawdown_pct": 0.0,
+  "benchmark": 1006.97,
+  "drawdown_pct": 3.17,
   "positions": 3,
-  "audusd": 0.64876,
-  "equity_aud": 1573.91,
-  "benchmark_aud": 1543.49,
+  "audusd": 0.65121,
+  "equity_aud": 1518.26,
+  "benchmark_aud": 1546.31,
   "start_aud": 1520.5,
-  "days": 9,
-  "last_run": "2026-12-21",
+  "days": 10,
+  "last_run": "2026-12-22",
   "kill_switch": false,
-  "pending": "None",
-  "brief": "Stocks (fake, 18 Dec close): A$1,573.91 (US$1,021.09) vs SPY A$1,543.49 — ahead A$30.42. No trades. Navan fell 5.5% this morning, wiping out the lead for now. Fees to date A$21.47. Engine file restored OK.",
-  "money_line": "Cash A$0.02 (US$0.01) | shares A$1,573.89 | total A$1,573.91 (US$1,021.09) | fees today A$0.00 | to date A$21.47 (US$13.93)",
+  "pending": "Sell NAVN 9.499 sh at the 22 Dec close (trend exit: 21 Dec close 31.79 below 10-day avg 31.90); est US$32.26, about US$306.08 (A$470.02) before about US$4.53 fees",
+  "brief": "Stocks (fake, 21 Dec close): A$1,518.26 (US$988.71) vs SPY A$1,546.31 - behind A$28.05. Selling NAVN (fell below 10-day avg) at today's close, est loss A$38. Fees to date A$21.39. Engine restored from GitHub OK.",
+  "money_line": "Cash A$0.02 (US$0.01) | shares A$1,518.25 | total A$1,518.26 (US$988.71) | fees today A$0.00 | to date A$21.39 (US$13.93)",
   "fees_to_date": 13.93
  },
  "snapshots": [
@@ -113,15 +113,27 @@
    "start_aud": 1520.5
   },
   {
-   "date": "2026-12-18",
-   "equity": 1021.09,
-   "cash": 0.01,
-   "benchmark": 1001.35,
-   "drawdown_pct": 0.0,
-   "positions": 3,
    "audusd": 0.64876,
-   "equity_aud": 1573.91,
+   "benchmark": 1001.35,
    "benchmark_aud": 1543.49,
+   "cash": 0.01,
+   "date": "2026-12-18",
+   "drawdown_pct": 0,
+   "equity": 1021.09,
+   "equity_aud": 1573.91,
+   "positions": 3,
+   "start_aud": 1520.5
+  },
+  {
+   "date": "2026-12-21",
+   "equity": 988.71,
+   "cash": 0.01,
+   "benchmark": 1006.97,
+   "drawdown_pct": 3.17,
+   "positions": 3,
+   "audusd": 0.65121,
+   "equity_aud": 1518.26,
+   "benchmark_aud": 1546.31,
    "start_aud": 1520.5
   }
  ],
@@ -130,27 +142,27 @@
    "ticker": "DNTH",
    "qty": 3.3606,
    "avg_cost": 99.5717,
-   "close": 103.12,
-   "value": 346.55,
-   "pnl": 11.92,
+   "close": 101.65,
+   "value": 341.6,
+   "pnl": 6.98,
    "catalyst": "biotech"
   },
   {
    "ticker": "NAVN",
    "qty": 9.499,
    "avg_cost": 34.359,
-   "close": 34.04,
-   "value": 323.35,
-   "pnl": -3.03,
+   "close": 31.79,
+   "value": 301.97,
+   "pnl": -24.4,
    "catalyst": "earnings_guidance"
   },
   {
    "ticker": "SNPS",
    "qty": 0.7303,
    "avg_cost": 464.1842,
-   "close": 480.88,
-   "value": 351.19,
-   "pnl": 12.19,
+   "close": 472.57,
+   "value": 345.12,
+   "pnl": 6.12,
    "catalyst": "earnings_guidance"
   }
  ],
@@ -202,8 +214,8 @@
   }
  ],
  "briefing": {
-  "date": "2026-12-21",
-  "outlook": "Brisbane is 15 hours ahead of New York. It is a short week.\nToday: the US House may vote on tighter AI chip export limits to China. That could move chip shares, including Old Faithful's SNPS.\nTue 22 Dec, 10:00am ET (1:00am Wed Brisbane): consumer confidence. Paychex reports before the open and KB Home after the close.\nWed 23 Dec, 8:30am ET (11:30pm Wed Brisbane): the big one. PCE inflation for November (core expected +0.2% on the month) and final third-quarter GDP. With the 10-year yield about 5%, a hot number could hit shares hard.\nThu 24 Dec closes early at 1:00pm ET (4:00am Fri Brisbane). Fri 25 Dec is shut. The next Fed decision is 27 January.\nWhat would make Old Faithful sell early: NAVN closing at or below US$30.92 (sells at the next open), or closing under its 10-day average, about US$31.64 and moving daily (sells at the following day's close). SNPS below about US$446.15 or DNTH below about US$96.88 would do the same. Bad company news that takes a score to -0.3 or lower also triggers a sale.\nWhat it would buy next: nothing until a holding is sold. If one goes, roughly US$200 to US$245 would be free after the US$100 reserve, enough for one fresh earnings beat that is up 5-25% and above its 10-day average. Few companies report this week, so a quiet few days is likely."
+  "date": "2026-12-22",
+  "outlook": "Next 1-3 trading days:\n- Tue 22 Dec 4:00pm ET (7:00am Wed Brisbane): Old Faithful's NAVN sell fills at the close. KB Home reports after the close.\n- Wed 23 Dec 8:30am ET (11:30pm Wed Brisbane): PCE inflation (the Fed's preferred gauge), Q3 GDP third estimate (consensus 4.3%), durable goods (consensus -0.5%), personal income and spending; 10:00am ET (1:00am Thu Brisbane) new home sales. The week's biggest data morning (TD Economics; Briefs 20 Dec).\n- Thu 24 Dec: jobless claims 8:30am ET (11:30pm Thu Brisbane); early close 1:00pm ET (4:00am Fri Brisbane). Fri 25 Dec: closed for Christmas (NYSE).\n- No Fed decision or CPI release in the next 24 hours.\nWhat would make Old Faithful sell early: SNPS closing below its 10-day average (about US$453) or hitting its US$417.77 stop as chip stocks digest the export bill; DNTH closing below its 10-day average (about US$98.56) or hitting US$89.61.\nWhat it would buy next: once NAVN sells, about US$201 is free above the US$100 cash reserve (engine estimate). It needs a fresh earnings beat (ideally with raised guidance), up 5-25% on the day and above its 10-day average. Christmas week has very few reports, so a buy before 28 Dec is unlikely."
  },
  "ideas": [
   {
