@@ -1,5 +1,5 @@
 # =============================================================================
-# engine/league.py  —  THE TEN-DESK LEAGUE, league engine v1.2
+# engine/league.py  —  THE TEN-DESK LEAGUE, league engine v1.3
 # -----------------------------------------------------------------------------
 # WHAT: runs nine extra FAKE-MONEY desks beside Gavin Duffy's original US share
 #       desk, so ten trading styles race each other and SPY. US$1,000 each.
@@ -25,13 +25,23 @@
 #   US withholding tax, read from the adjusted closes (dividend_cut). Desks 1-3
 #   get the same through engine.py v5.1. Before this, an ex-date price drop
 #   counted as a loss. Trading rules, fees and scoring dates are untouched.
+# v1.3 (23 Dec 2026, Gavin: "Yep"): FAST LEARNER HOLDS LONGER. It no longer sells
+#   because a share closes below its 10-day average, and it holds up to 60 trading
+#   days, not 20. The 10% stop, 25% target, bad-news exit and swap rule all stay.
+#   WHY: fees. A back-test of a stand-in for these desks (any 5-25% jump in 101 big
+#   shares, 200 three-month windows, Oct 2018 - Dec 2026, fees paid) averaged -7.8%
+#   on the old exits (15 closed trades, 14.8% lost to costs) and +0.3% holding
+#   longer (4 trades, 4.8%). SPY made +3.4%, so this narrows the gap, no more.
+#   The stand-in could not read news, so the live desk is the real test.
+#   Desks 1 and 3 are untouched: Old Faithful stays the fair comparison.
 # NEVER talks to a broker. Fake money only.
 # =============================================================================
 import copy, json, random, base64, datetime as dt
 import numpy as np
 import pandas as pd
 
-LEAGUE_VERSION = "1.2"
+LEAGUE_VERSION = "1.3"
+FAST_HOLD_DAYS = 60                 # v1.3: Fast Learner's time limit in trading days (desks 1 and 3 keep 20)
 LEVEL_DATE = "2026-12-17"          # every desk's league gain counts from this US close
 COST = {"brokerage": 3.0, "fx": 0.005, "slip": 0.001, "min_trade": 100.0, "kill": 0.35,
         "div_tax": 0.15}                 # v1.2: US tax kept from dividends (W-8BEN rate), same as engine.py
@@ -53,8 +63,8 @@ DESKS = [
   "how": "The original desk. Buys shares jumping 5-25% on good earnings news. Up to 3 at once.",
   "exits": "Sells 10% under cost, 25% over cost, below the 10-day average, or after 20 trading days."},
  {"id": "fast_learner", "name": "Fast Learner", "style": "Earnings jumps, smarter",
-  "how": "Same buys as Old Faithful, but keeps a third in cash around Fed and inflation news, and swaps out its weakest loser when a better share turns up.",
-  "exits": "Same as Old Faithful, plus the swap rule."},
+  "how": "Same buys as Old Faithful, but holds longer to save fees, keeps a third in cash around Fed and inflation news, and swaps out its weakest loser when a better share turns up.",
+  "exits": "Sells 10% under cost, 25% over cost, on bad news, on a swap, or after 60 trading days. Rule changed 23 Dec 2026."},
  {"id": "headline_hunter", "name": "Headline Hunter", "style": "Any big news",
   "how": "Buys 5-25% jumps on any solid news: earnings, trial results, contracts, upgrades or deals. Up to 3 at once.",
   "exits": "Same as Old Faithful."},
@@ -376,6 +386,11 @@ def advance_news(E, L, desk, signals, ind, bars, now_iso, audusd, event_risk):
     if L["last_news_date"] == today: return ["already decided today"]
     sig, normal = copy.deepcopy(signals), cfg["cash_reserve"]
     if desk == "fast_learner":
+        # v1.3: hold longer. engine.py stays untouched; this desk is simply told every share it holds is still
+        # above its 10-day average, which switches off that one exit. ind is copied first because Headline Hunter
+        # reads the same numbers next. Buys are not affected: they test "short_up", not this flag.
+        cfg["max_hold_days"] = FAST_HOLD_DAYS
+        ind = dict(ind, **{t: dict(ind[t], close_above_sma10=True) for t in st["positions"] if t in ind})
         if event_risk:                                               # Fed or inflation news within 24h: keep a third in cash
             cfg["cash_reserve"] = max(normal, st["snapshots"][-1]["equity"] / 3); notes.append("holding a third in cash: Fed or inflation news is close")
         trial = E["decide"](copy.deepcopy(st), sig, ind, bars, now_iso)
