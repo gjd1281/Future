@@ -16,7 +16,7 @@
 -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Future · ten AI share desks (fake money)</title>
+<title>Future · 13 AI share desks (fake money)</title>
 <meta name="description" content="Ten fake-money AI share desks racing each other and SPY, in A$.">
 <!-- Personal tracker: keep it out of search results (Gavin's choice can change this). -->
 <meta name="robots" content="noindex">
@@ -129,7 +129,7 @@
   <!-- ============ HEADER ============ -->
   <header class="bar">
     <span class="logo" aria-hidden="true">F</span>
-    <div><h1>Future</h1><p class="sub">Ten AI share desks · fake money · A$</p></div>
+    <div><h1>Future</h1><p class="sub">13 AI share desks · fake money · A$</p></div>
     <span class="pill" title="Real money is off">PAPER</span>
   </header>
 
@@ -263,7 +263,7 @@
         <ul>
           <li>The desks run each US trading day at 10:41am New York (1:41am Brisbane). Values are from the last finished US close, the same close for every desk.</li>
           <li>Trades go through at the US close but only show here after the next daily run. Until then the app says "to book".</li>
-          <li>League scores count from the 17 Dec 2026 US close for all ten desks. A$ gains use the same starting exchange rate for every desk and SPY.</li>
+          <li>League scores count from the 17 Dec 2026 US close for the first ten desks. The Selectors, Bandwagon and The Coach (added 23 Dec 2026) count from their own first day, against SPY over the same days. A$ gains use each desk's starting exchange rate for both the desk and SPY.</li>
           <li>A$ = US$ ÷ that run's AUD/USD rate. Each desk started with US$1,000.</li>
           <li>Every buy or sell costs US$3 brokerage + 0.5% currency fee + 0.1% for price slippage. SPY pays the currency fee once and is never touched.</li>
           <li>Fake money only. Model output, not financial advice.</li>
@@ -319,9 +319,12 @@ function sums(d) {
   const v = +s.equity / rate, spyUsd = L.spy.length ? +L.spy.at(-1).equity : 1000;
   const lv = d.id === 'old_faithful' && d.snapshots.find((x) => x.date === LEVEL), from = lv ? +lv.equity : d.base.equity;   // see LEVEL; the other desks still held US$1,000 cash that day
   const joined = !bad(from), baseA = joined ? +from / +d.base.audusd : null, start = +L.spy[0].equity / +L.start_audusd;
-  const spyPct = (spyUsd / rate / start - 1) * 100;
+  const spyLeague = (spyUsd / rate / start - 1) * 100;
+  // 23 Dec 2026 (league v1.4, Gavin: "Add all"): a desk added later is compared with SPY from ITS OWN first day
+  const b0 = d.base.date !== LEVEL && L.spy.find((x) => x.date === d.base.date);
+  const spyPct = b0 ? (spyUsd / rate / (+b0.equity / +d.base.audusd) - 1) * 100 : spyLeague;
   const own = +d.start.equity / +d.start.audusd, bench = +s.benchmark / rate;
-  return {d, rate, value: v, cash: +s.cash / rate, spyPct, gain: joined ? (v / baseA - 1) * 100 : null, gainA: joined ? v - baseA : null,
+  return {d, rate, value: v, cash: +s.cash / rate, spyPct, spyLeague, gain: joined ? (v / baseA - 1) * 100 : null, gainA: joined ? v - baseA : null,
     vsSpy: joined ? (v / baseA - 1) * 100 - spyPct : null,
     ownPct: (v / own - 1) * 100, bench, benchPct: (bench / own - 1) * 100, lead: v - bench,          // since this desk's own first day
     closed: sells.length, wins: sells.filter((t) => +t.pnl > 0).length, fees: +s.fees_to_date / rate,
@@ -332,9 +335,9 @@ function sums(d) {
    DESKS TAB — leaderboard, side by side, back-test
    ================================================================= */
 function drawDesks() {
-  const L = A.league, spyPct = ROWS[0].spyPct, lb = $('lb'), tb = $('sbs'), bt = $('bt');
+  const L = A.league, spyPct = ROWS[0].spyLeague, lb = $('lb'), tb = $('sbs'), bt = $('bt');
   const going = ROWS.some((r) => r.d.trades.some((t) => t.date > L.start_date));
-  set('lbnote', going ? `Gain in A$ after all fees. All ten count from the ${short(LEVEL)} US close, when the first trades filled.`
+  set('lbnote', going ? `Gain in A$ after all fees, ranked by lead over SPY. The first ten count from the ${short(LEVEL)} US close; desks added later count from their own first day.`
     : ROWS.some((r) => (waiting(r.d) || {}).closed) ? `The first trades went through at the ${short(LEVEL)} US close. They show here after the next daily run, and all ten count from that close.`
     : `All ten count from the ${short(LEVEL)} US close, when the first trades fill.`);
   const span = Math.max(1, ...ROWS.map((r) => Math.abs(r.gain || 0)), Math.abs(spyPct));
@@ -351,7 +354,7 @@ function drawDesks() {
   let spyDone = false;
   const spyLine = () => { line('', 'SPY', 'The US market', pct(spyPct), 'the one to beat', spyPct, null); spyDone = true; };
   ROWS.forEach((r, i) => {
-    if (!spyDone && going && (r.gain ?? 0) < spyPct) spyLine();
+    if (!spyDone && going && (r.vsSpy ?? 0) < 0) spyLine();
     const w = waiting(r.d);
     line(going ? String(i + 1) : '–', r.d.name, r.d.style + (w && w.closed ? ` · ${w.n} trade${w.n > 1 ? 's' : ''} to book` : ''), pct(r.gain ?? 0), aud(r.value), r.gain ?? 0, r.d.id);
     const tr = make('tr'); cell(tr, r.d.name); cell(tr, n2(r.value), 'n'); cell(tr, pct(r.gain ?? 0), 'n', r.gain); cell(tr, pct(r.vsSpy ?? 0), 'n', r.vsSpy);
@@ -378,12 +381,13 @@ function drawHero() {
   tape.replaceChildren();
   const chip = (name, v) => { const it = make('span'); it.append(make('b', name), tone(make('span', pct(v)), v)); tape.append(it); };
   if (all) {
-    const v = ROWS.reduce((a, x) => a + x.value, 0), g = ROWS.reduce((a, x) => a + (x.gainA || 0), 0), base = v - g, spyA = base * ROWS[0].spyPct / 100;
+    const v = ROWS.reduce((a, x) => a + x.value, 0), g = ROWS.reduce((a, x) => a + (x.gainA || 0), 0), base = v - g,
+      spyA = ROWS.reduce((a, x) => a + (x.gainA == null ? 0 : (x.value - x.gainA) * x.spyPct / 100), 0);   // each desk's own SPY span
     const ahead = ROWS.filter((x) => x.vsSpy > 0.005).length;
-    set('who', 'ALL TEN DESKS'); set('amt', aud(v)); set('tpct', pct(g / base * 100), g); set('vs', sgn(g - spyA), g - spyA); set('spct', pct(ROWS[0].spyPct));
+    set('who', `ALL ${ROWS.length} DESKS`); set('amt', aud(v)); set('tpct', pct(g / base * 100), g); set('vs', sgn(g - spyA), g - spyA); set('spct', pct(ROWS[0].spyLeague));
     set('usd', usd(ROWS.reduce((a, x) => a + +x.d.status.equity, 0)));
     ROWS.forEach((x) => chip(x.d.name, x.gain ?? 0));
-    set('lede', (ROWS.some((x) => x.d.trades.some((t) => t.date > L.start_date)) ? '' : 'Day one, all level. ') + `${ahead} of 10 desks ahead of simply holding SPY. Prices: ${short(L.asof)} US close.` + (old ? ` Last run was ${age} days ago, check the desk.` : ''));
+    set('lede', (ROWS.some((x) => x.d.trades.some((t) => t.date > L.start_date)) ? '' : 'Day one, all level. ') + `${ahead} of ${ROWS.length} desks ahead of simply holding SPY. Prices: ${short(L.asof)} US close.` + (old ? ` Last run was ${age} days ago, check the desk.` : ''));
   } else {
     set('who', r.d.name.toUpperCase()); set('amt', aud(r.value)); set('tpct', pct(r.ownPct), r.ownPct); set('vs', sgn(r.lead), r.lead); set('spct', pct(r.benchPct));
     set('usd', usd(r.d.status.equity));
@@ -495,7 +499,7 @@ $('sel').addEventListener('change', (e) => pickDesk(e.target.value));
 const get = (f) => fetch(f + '?t=' + Date.now(), {cache: 'no-store'}).then((r) => { if (!r.ok) throw new Error(f + ' HTTP ' + r.status); return r.json(); });
 Promise.all([get('desks.json'), get('data.json').catch(() => ({}))]).then(([a, x]) => {
   A = a; X = x;
-  ROWS = A.desks.map(sums).sort((p, q) => (q.gain ?? 0) - (p.gain ?? 0));       // best first; equal desks keep their usual order
+  ROWS = A.desks.map(sums).sort((p, q) => (q.vsSpy ?? 0) - (p.vsSpy ?? 0));   // best lead over SPY first (same order as gain for the first ten); equal desks keep their usual order
   A.desks.forEach((d) => { const o = make('option', `${d.name} · ${d.style}`); o.value = d.id; $('sel').append(o); });
   drawDesks(); drawIdeas(); pickDesk(cur); show(location.hash.replace(/^#(tab-)?/, '') || 'desks');
 }).catch((e) => { set('lede', 'Could not load the desks (' + e.message + '). Pull down to refresh.').classList.add('err'); });

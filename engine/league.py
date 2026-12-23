@@ -1,5 +1,5 @@
 # =============================================================================
-# engine/league.py  —  THE TEN-DESK LEAGUE, league engine v1.3
+# engine/league.py  —  THE LEAGUE (13 desks), league engine v1.4
 # -----------------------------------------------------------------------------
 # WHAT: runs nine extra FAKE-MONEY desks beside Gavin Duffy's original US share
 #       desk, so ten trading styles race each other and SPY. US$1,000 each.
@@ -34,13 +34,28 @@
 #   longer (4 trades, 4.8%). SPY made +3.4%, so this narrows the gap, no more.
 #   The stand-in could not read news, so the live desk is the real test.
 #   Desks 1 and 3 are untouched: Old Faithful stays the fair comparison.
+# v1.4 (23 Dec 2026, Gavin: "Add all"): THREE SQUAD DESKS (11-13) that pick from what
+#   the other desks hold, so every system feeds them. Nothing restarted: desks 1-10
+#   and their books are untouched; each new desk starts with US$1,000 on the first
+#   session played after this change, and is scored against SPY from ITS OWN start.
+#   * The Selectors (vote): holds up to 3 shares that 2+ desks hold, most votes first.
+#   * Bandwagon (follow the leader): copies the holdings of the desk furthest ahead
+#     of SPY over the last 10 sessions.
+#   * The Coach (core + picks): 50% always in SPY; 2 picks (25% each) from the most
+#     votes, weighted by each desk's form vs SPY once 20 sessions exist; a pick must
+#     be above its 10-day average and not have a news score of -0.3 or lower; while
+#     Weather Watcher sits in cash a pick needs 2+ votes; a pick is swapped only for
+#     one with 2+ more votes. Votes: desks 1-9 (Dartboard is the luck test, no vote);
+#     a share with a sell already queued doesn't count.
+#   All three: check once a week (first session of the week); between checks they
+#   only sell on a 10% stop-loss (The Coach's SPY base has no stop). Same fees.
 # NEVER talks to a broker. Fake money only.
 # =============================================================================
 import copy, json, random, base64, datetime as dt
 import numpy as np
 import pandas as pd
 
-LEAGUE_VERSION = "1.3"
+LEAGUE_VERSION = "1.4"
 FAST_HOLD_DAYS = 60                 # v1.3: Fast Learner's time limit in trading days (desks 1 and 3 keep 20)
 LEVEL_DATE = "2026-12-17"          # every desk's league gain counts from this US close
 COST = {"brokerage": 3.0, "fx": 0.005, "slip": 0.001, "min_trade": 100.0, "kill": 0.35,
@@ -89,9 +104,20 @@ DESKS = [
  {"id": "dartboard", "name": "Dartboard", "style": "Random picks",
   "how": "Buys 3 big companies at random. It is the luck test: a style that can't beat this isn't adding anything.",
   "exits": "Sells 10% under cost, 25% over cost, or after 20 trading days."},
+ # v1.4 squad desks: they pick from what desks 1-9 hold
+ {"id": "the_selectors", "name": "The Selectors", "style": "Vote of the desks",
+  "how": "Holds up to 3 shares that two or more of the other desks own, most votes first. Checks once a week. Started 23 Dec 2026.",
+  "exits": "Sells 10% under cost, or at the weekly check if fewer than two desks still hold it."},
+ {"id": "bandwagon", "name": "Bandwagon", "style": "Follow the leader",
+  "how": "Copies the holdings of whichever desk is furthest ahead of SPY over the last 10 trading days. Checks once a week. Started 23 Dec 2026.",
+  "exits": "Sells 10% under cost, or at the weekly check if the leading desk no longer holds it."},
+ {"id": "the_coach", "name": "The Coach", "style": "SPY plus the squad's picks",
+  "how": "Keeps half in SPY at all times. The other half goes into the 2 shares the desks back most (in-form desks count for more), if they are above their 10-day average and the news isn't bad. Checks once a week. Started 23 Dec 2026.",
+  "exits": "A pick sells 10% under cost, on bad news, if no desk holds it, or when swapped for one with 2+ more votes. The SPY half is never sold."},
 ]
 SLOTS = {"bargain_bin": 3, "high_flyer": 3, "front_runner": 3, "steady_eddie": 3,
-         "slow_coach": 2, "weather_watcher": 1, "dartboard": 3}
+         "slow_coach": 2, "weather_watcher": 1, "dartboard": 3,
+         "the_selectors": 3, "bandwagon": 3, "the_coach": 3}           # v1.4
 NEWS_DESKS = ["fast_learner", "headline_hunter"]
 r2 = lambda x: round(float(x) + 0.0, 2)
 
@@ -274,6 +300,72 @@ RULES = {"bargain_bin": bargain_bin, "high_flyer": high_flyer, "front_runner": f
 
 
 # -----------------------------------------------------------------------------
+# SECTION 3b — v1.4 squad desks: they pick from what the other desks hold.
+#   advance_meta() fills CTX (votes, form, leader, news scores) before each step.
+#   CTX["decide"] is True only on the newest session of a run: on catch-up days
+#   they just fill orders and watch stops, because the other desks' holdings
+#   for those past days are not kept.
+# -----------------------------------------------------------------------------
+META_IDS = ["the_selectors", "bandwagon", "the_coach"]
+VOTERS = ["old_faithful", "fast_learner", "headline_hunter", "bargain_bin", "high_flyer",
+          "front_runner", "steady_eddie", "slow_coach", "weather_watcher"]    # Dartboard: luck test, no vote
+CTX = {}
+
+def _stops(bk, P, i, keep=()):
+    """10% stop-loss only (no target, no time limit). keep = holdings with no stop (The Coach's SPY)."""
+    return {t: x for t, x in _cost_exits(bk, P, i, .10, 99.0, 10**6).items() if t not in keep}
+
+def _above10(P, t, i):
+    """Last close above its own 10-session average (unadjusted closes, like engine.py)."""
+    c = P.M[t].iloc[max(0, i - 9): i + 1]
+    return len(c) == 10 and float(P.M[t].iloc[i]) > float(c.mean())
+
+def the_selectors(bk, P, i, seed):
+    sells = _stops(bk, P, i)
+    if not CTX.get("decide") or not _due(bk, P, i, "week"): return sells, []
+    bk["last_check"] = P.dates[i]; v = CTX["votes"]
+    for t in bk["positions"]:
+        if v.get(t, 0) < 2 and t not in sells: sells[t] = ("close", "fewer than 2 desks hold it now")
+    r10 = lambda t: float(P.ret10[t].iloc[i]) if t in P.ret10.columns and pd.notna(P.ret10[t].iloc[i]) else 0.0
+    pick = sorted([t for t, n in v.items() if n >= 2 and t in P.M.columns], key=lambda t: (-v[t], -r10(t)))
+    return sells, [(t, "held by %d desks" % v[t]) for t in pick]
+
+def bandwagon(bk, P, i, seed):
+    sells = _stops(bk, P, i)
+    if not CTX.get("decide") or not _due(bk, P, i, "week"): return sells, []
+    bk["last_check"] = P.dates[i]
+    lead, g = CTX["leader"]; team = [t for t in CTX["team"] if t in P.M.columns][:3]
+    bk["leader"] = lead
+    if not lead: return sells, []
+    for t in bk["positions"]:
+        if t not in team and t not in sells: sells[t] = ("close", "%s no longer holds it" % CTX["names"][lead])
+    w = 1 / max(1, len(team))
+    return sells, [(t, "copying %s, the desk furthest ahead of SPY lately (%+.1f%%)" % (CTX["names"][lead], g * 100), w) for t in team]
+
+def the_coach(bk, P, i, seed):
+    sells, buys = _stops(bk, P, i, keep=("SPY",)), []
+    if "SPY" not in bk["positions"]:
+        buys.append(("SPY", "the base: half always in the US market", 0.5))
+    if not CTX.get("decide") or not _due(bk, P, i, "week"): return sells, buys
+    bk["last_check"] = P.dates[i]
+    v, sig = CTX["wvotes"], CTX["signals"]; need = 2.0 if CTX["ww_cash"] else 1.0
+    bad = lambda t: bool(sig.get(t)) and float(sig[t].get("score", 0)) <= -0.3
+    picks = [t for t in bk["positions"] if t != "SPY" and t not in sells]
+    for t in list(picks):
+        if v.get(t, 0) <= 0 or bad(t):
+            sells[t] = ("close", "no desk holds it now" if v.get(t, 0) <= 0 else "bad news score"); picks.remove(t)
+    ok = lambda t: t != "SPY" and t in P.M.columns and v.get(t, 0) >= need and not bad(t) and _above10(P, t, i)
+    new = sorted([t for t in v if ok(t) and t not in picks], key=lambda t: -v[t])
+    if len(picks) >= 2 and new:                                      # full: swap the weakest only for a clear winner
+        weak = min(picks, key=lambda t: v.get(t, 0))
+        if v[new[0]] >= v.get(weak, 0) + 2:
+            sells[weak] = ("close", "swapped for %s (%.1f votes vs %.1f)" % (new[0], v[new[0]], v.get(weak, 0))); picks.remove(weak)
+    return sells, buys + [(t, "backed by %.1f desk votes" % v[t], 0.25) for t in new]
+
+META_RULES = {"the_selectors": the_selectors, "bandwagon": bandwagon, "the_coach": the_coach}
+
+
+# -----------------------------------------------------------------------------
 # SECTION 4 — one trading day for one price-rule desk
 # -----------------------------------------------------------------------------
 def step(desk, bk, P, i, seed="gavin", kill=True):
@@ -290,7 +382,7 @@ def step(desk, bk, P, i, seed="gavin", kill=True):
         bk["kill_switch"] = True
         bk["pending"] = [{"ticker": t, "side": "sell", "fill_at": "open", "signal_date": date, "reason": "kill switch: 35% drop"} for t in bk["positions"]]
     if bk["kill_switch"]: return
-    sells, buys = RULES[desk](bk, P, i, seed)
+    sells, buys = (RULES.get(desk) or META_RULES[desk])(bk, P, i, seed)   # v1.4: squad desks too
     busy = {o["ticker"] for o in bk["pending"]}
     for t, (at, why) in sells.items():
         if t not in busy: bk["pending"].append({"ticker": t, "side": "sell", "fill_at": at, "signal_date": date, "reason": why})
@@ -299,10 +391,12 @@ def step(desk, bk, P, i, seed="gavin", kill=True):
     free = SLOTS[desk] - len([t for t in bk["positions"] if t not in leaving]) - len(coming)
     # cash on hand + what today's sells should bring (less ~1% for costs) - what is already promised
     cash = bk["cash"] - sum(o["spend"] for o in coming) + sum(bk["positions"][t]["qty"] * float(P.M.at[date, t]) * .99 for t in leaving if t in bk["positions"])
-    for t, why in buys:
+    for item in buys:
+        t, why = item[0], item[1]
+        w = item[2] if len(item) > 2 else 1 / SLOTS[desk]           # v1.4: a squad desk may size a buy itself
         if free <= 0: break
         if t in bk["positions"] or t in busy: continue
-        spend = min(eq / SLOTS[desk], cash)
+        spend = min(eq * w, cash)
         if spend < COST["min_trade"] + 10: break
         bk["pending"].append({"ticker": t, "side": "buy", "fill_at": "close", "signal_date": date, "spend": r2(spend), "reason": why})
         cash -= spend; free -= 1
@@ -353,8 +447,15 @@ def new_league(start_date, audusd, news_config):
                      "headline_hunter": news_book({"buy_catalysts": ["earnings_guidance", "earnings_beat", "upgrade", "deal", "biotech", "contract"]})}}
 
 def news_holdings(L):
-    """Shares the two news desks hold or have on order, so the daily run judges them too."""
-    return sorted({t for d in NEWS_DESKS for t in L["news"][d]["positions"]} | {o["ticker"] for d in NEWS_DESKS for o in L["news"][d]["pending"]})
+    """Shares the two news desks hold or have on order, so the daily run judges them too.
+    v1.4: plus The Coach's picks, because a bad news score is one of its exits."""
+    coach = L.get("meta", {}).get("the_coach", {"positions": {}, "pending": []})
+    return sorted(({t for d in NEWS_DESKS for t in L["news"][d]["positions"]} | {o["ticker"] for d in NEWS_DESKS for o in L["news"][d]["pending"]}
+                   | set(coach["positions"]) | {o["ticker"] for o in coach["pending"]}) - {"SPY"})
+
+def meta_tickers(L):
+    """v1.4: everything the squad desks hold or have on order (their prices must be fetched)."""
+    return {t for b in L.get("meta", {}).values() for t in list(b["positions"]) + [o["ticker"] for o in b["pending"]]}
 
 
 # -----------------------------------------------------------------------------
@@ -405,6 +506,56 @@ def advance_news(E, L, desk, signals, ind, bars, now_iso, audusd, event_risk):
     cfg["cash_reserve"] = normal
     return notes
 
+def _gain(bk, a, b):
+    eq = {s["date"]: s["equity"] for s in bk["snapshots"]}
+    return eq[b] / eq[a] - 1 if eq.get(a) and eq.get(b) else None
+
+def _form(L, books, window):
+    """Each voting desk's gain minus SPY's over the last `window` league sessions (or since
+    LEVEL_DATE if fewer). Returns ({desk: excess}, sessions available)."""
+    days = [s["date"] for s in L["spy_snapshots"] if s["date"] >= LEVEL_DATE]
+    if len(days) < 2: return {}, 0
+    spy = {s["date"]: s["equity"] for s in L["spy_snapshots"]}
+    a, b = days[max(0, len(days) - 1 - window)], days[-1]; sg = spy[b] / spy[a] - 1
+    out = {d: g - sg for d in VOTERS if (g := _gain(books[d], a, b)) is not None}
+    return out, len(days) - 1
+
+def advance_meta(L, P, played, state1, signals):
+    """v1.4: desks 11-13. Run AFTER advance_rules and advance_news, so every vote is
+    each desk's holdings at the newest close. A new desk starts on its first session here."""
+    L.setdefault("meta", {})
+    if not played: return {}
+    books = {"old_faithful": state1}; books.update({d: L["news"][d] for d in NEWS_DESKS}); books.update(L["books"])
+    held = {}
+    for d in VOTERS:
+        leaving = {o["ticker"] for o in books[d]["pending"] if o["side"] == "sell"}
+        held[d] = [t for t in books[d]["positions"] if t not in leaving]
+    votes = {}
+    for d, ts in held.items():
+        for t in ts: votes[t] = votes.get(t, 0) + 1
+    f20, n = _form(L, books, 20)
+    wt = {d: min(2.0, max(0.25, 1 + f20.get(d, 0) * 10)) for d in VOTERS} if n >= 20 else {d: 1.0 for d in VOTERS}
+    wvotes = {}
+    for d, ts in held.items():
+        for t in ts: wvotes[t] = round(wvotes.get(t, 0) + wt[d], 4)
+    f10, _ = _form(L, books, 10)
+    lead = max(VOTERS, key=lambda d: f10.get(d, -9)) if f10 else None
+    i_last = P.pos[played[-1]]
+    val = lambda d, t: books[d]["positions"][t]["qty"] * float(P.M[t].iloc[i_last]) if t in P.M.columns else 0
+    team = sorted(held.get(lead, []), key=lambda t: -val(lead, t)) if lead else []
+    names = {m["id"]: m["name"] for m in DESKS}
+    CTX.clear(); CTX.update(votes=votes, wvotes=wvotes, team=team, leader=(lead, f10.get(lead, 0) if lead else 0),
+                            signals=signals or {}, ww_cash="SPY" not in held["weather_watcher"], names=names)
+    for d in META_IDS:
+        bk = L["meta"].setdefault(d, dict(new_book(), start=played[0]))
+        for k, day in enumerate(played):
+            if day < bk["start"]: continue
+            CTX["decide"] = k == len(played) - 1
+            step(d, bk, P, P.pos[day])
+    weighted = "form-weighted" if n >= 20 else "equal votes until 20 sessions"
+    return {"bandwagon": ["leader is %s (%+.1f%% vs SPY over %d sessions)" % (names[lead], f10[lead] * 100, min(10, n))] if lead else [],
+            "the_coach": ["%s; Weather Watcher %s" % (weighted, "in cash, so picks need 2+ votes" if CTX["ww_cash"] else "in the market")]}
+
 
 # -----------------------------------------------------------------------------
 # SECTION 8 — the app file: all ten desks in one shape, from one run
@@ -417,18 +568,23 @@ def build_app(L, P, state1, audusd, now_iso, last_run, notes=None):
         d = meta["id"]
         if d == "old_faithful": bk, cfg = state1, state1["config"]
         elif d in NEWS_DESKS: bk, cfg = L["news"][d], L["news"][d]["config"]
+        elif d in META_IDS:                                          # v1.4: not shown until its first session is played
+            bk, cfg = L.get("meta", {}).get(d), None
+            if bk is None: continue
         else: bk, cfg = L["books"][d], None
         pos = []
         for t, p in bk["positions"].items():
             last = p["last_close"] if cfg else float(P.M[t].iloc[P.pos[asof]])
             c = p["avg_cost"]
-            stop, target = (c * .9, c * 1.25) if cfg or d == "dartboard" else (c * .88, c * 1.12) if d == "bargain_bin" else (p["best"] * .85, None) if d == "high_flyer" else (None, None)
+            stop, target = ((None if t == "SPY" and d == "the_coach" else c * .9), None) if d in META_IDS else (c * .9, c * 1.25) if cfg or d == "dartboard" else (c * .88, c * 1.12) if d == "bargain_bin" else (p["best"] * .85, None) if d == "high_flyer" else (None, None)
             pos.append({"ticker": t, "qty": p["qty"], "avg_cost": round(c, 4), "close": last, "value": r2(p["qty"] * last), "pnl": r2(p["qty"] * (last - c)),
                         "stop": stop and r2(stop), "target": target and r2(target), "since": p["entry_date"], "catalyst": p.get("catalyst"), "reason": p.get("reason", "")})
         snaps = [{k: s.get(k) for k in ("date", "equity", "cash", "drawdown_pct", "audusd", "benchmark")} for s in bk["snapshots"]]
         if d != "old_faithful":                                      # same SPY yardstick for every league desk
             rates = {s["date"]: s.get("audusd") for s in L["spy_snapshots"]}
             for s in snaps: s["benchmark"], s["audusd"] = spy.get(s["date"]), rates.get(s["date"]) or audusd
+            if d in META_IDS and spy.get(bk["start"]):              # v1.4: its SPY yardstick starts with it, at US$1,000
+                for s in snaps: s["benchmark"] = s["benchmark"] and r2(s["benchmark"] / spy[bk["start"]] * START_CASH)
         # Level start: desk 1 counts from its value at LEVEL_DATE's close. The rest still held US$1,000 cash going into
         # that close, so their start_date value is already right. Before LEVEL_DATE is booked, desk 1 falls back to start_date.
         base = next((s for day in ([LEVEL_DATE] if d == "old_faithful" else []) + [L["start_date"]] for s in snaps if s["date"] == day), None)
@@ -441,8 +597,9 @@ def build_app(L, P, state1, audusd, now_iso, last_run, notes=None):
         did = ["%s %s%s" % ("Sold" if t["side"] == "sell" else "Bought", t["ticker"], " (%s)" % t["reason"] if t["side"] == "sell" else "") for t in new]
         brief = ("Kill switch on: no new trades. " if bk["kill_switch"] else "") + ("; ".join(did) if did else "No trades at the last close") + (". Next: " + ", ".join(q) if q else ". Nothing queued") + "."
         if d == "weather_watcher" and not pos and not q: brief = "In cash: the US market is below its 200-day average. " + brief
-        out.append(dict(meta, backtest=BACKTEST.get(d), base={"date": LEVEL_DATE, "equity": base["equity"] if base else (None if d == "old_faithful" else START_CASH), "audusd": L["start_audusd"]},
-            start={"date": "2026-12-09" if d == "old_faithful" else L["start_date"], "equity": START_CASH, "audusd": cfg["start_audusd"] if cfg else L["start_audusd"]},
+        own = {"date": bk["start"], "equity": START_CASH, "audusd": rates.get(bk["start"]) or audusd} if d in META_IDS else None   # v1.4
+        out.append(dict(meta, backtest=BACKTEST.get(d), base=own or {"date": LEVEL_DATE, "equity": base["equity"] if base else (None if d == "old_faithful" else START_CASH), "audusd": L["start_audusd"]},
+            start=own or {"date": "2026-12-09" if d == "old_faithful" else L["start_date"], "equity": START_CASH, "audusd": cfg["start_audusd"] if cfg else L["start_audusd"]},
             status=dict(now, positions=len(pos), days=len(snaps), last_run=last_run, kill_switch=bk["kill_switch"], pending=", ".join(q) or None, brief=brief + (" Note: " + "; ".join(notes[d]) + "." if notes and notes.get(d) else ""),
                         fees_to_date=r2(sum(t["fee"] for t in bk["trades"])), dividends_to_date=r2(sum(g["net"] for g in bk.get("dividends", [])))),
             snapshots=snaps, positions=pos, trades=bk["trades"]))
@@ -458,13 +615,13 @@ def run_league(E, state1, signals, ind, bars, live, audusd, now_iso, event_risk,
     event_risk = True when a Fed decision or US CPI release is due within 24 hours. Returns a short report."""
     L = L or load_league(E)
     today = E["_ny_now"](now_iso).date()
-    want = sorted((set(UNIVERSE) | set(FUNDS) | set(news_holdings(L)) | set(signals)) - set(bars))
+    want = sorted((set(UNIVERSE) | set(FUNDS) | set(news_holdings(L)) | set(signals) | meta_tickers(L)) - set(bars))   # v1.4: + squad desks
     start = (today - dt.timedelta(days=460)).isoformat()
     more, errs = E["fetch_bars"](want + ["SPY"], start, today.isoformat())
     if errs:                                                         # one retry, then carry on unless a held share is missing
         again, errs = E["fetch_bars"](sorted(errs), start, today.isoformat()); more.update(again)
     bars = dict(bars, **E["completed_bars"](more, now_iso))
-    held = {t for b in L["books"].values() for t in list(b["positions"]) + [o["ticker"] for o in b["pending"]]} | set(news_holdings(L)) | {"SPY"}
+    held = {t for b in L["books"].values() for t in list(b["positions"]) + [o["ticker"] for o in b["pending"]]} | set(news_holdings(L)) | meta_tickers(L) | {"SPY"}
     if held - set(bars): raise RuntimeError("no prices for held shares %s: league not moved, it will catch up next run" % sorted(held - set(bars)))
     P, played = advance_rules(L, bars)
     for s in L["spy_snapshots"]: s.setdefault("audusd", audusd)
@@ -473,6 +630,7 @@ def run_league(E, state1, signals, ind, bars, live, audusd, now_iso, event_risk,
         lv, _ = E["fetch_live"](need); ind.update({t: E["indicators"](bars[t], lv.get(t)) for t in need})
     notes = {d: advance_news(E, L, d, signals, ind, bars, now_iso, audusd, event_risk) for d in NEWS_DESKS}
     L["last_news_date"] = today.isoformat()
+    notes.update(advance_meta(L, P, played, state1, signals))         # v1.4: squad desks, after every other desk has moved
     app = build_app(L, P, state1, audusd, now_iso, today.isoformat(), notes)
     saved = save_league(E, L, app, "League run " + today.isoformat(), branch) if save else "not saved (test)"
     lines = ["%-16s US$%8.2f  %s" % (d["name"], d["status"]["equity"], d["status"]["brief"]) for d in app["desks"]]
