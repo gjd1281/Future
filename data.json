@@ -1,23 +1,23 @@
 {
- "generated": "2026-12-23T10:43:11-05:00",
+ "generated": "2026-12-24T10:45:00-05:00",
  "status": {
-  "date": "2026-12-22",
-  "equity": 945.08,
-  "cash": 300.76,
-  "benchmark": 1002.97,
-  "drawdown_pct": 7.44,
-  "positions": 2,
-  "audusd": 0.64897,
-  "equity_aud": 1456.28,
-  "benchmark_aud": 1545.48,
+  "date": "2026-12-23",
+  "equity": 942.86,
+  "cash": 942.86,
+  "benchmark": 1011.03,
+  "drawdown_pct": 7.66,
+  "positions": 0,
+  "audusd": 0.653,
+  "equity_aud": 1443.89,
+  "benchmark_aud": 1548.29,
   "start_aud": 1520.5,
-  "days": 11,
-  "last_run": "2026-12-23",
+  "days": 12,
+  "last_run": "2026-12-24",
   "kill_switch": false,
-  "pending": "Sell DNTH 3.3606 sh at the 23 Dec close (trend exit: 22 Dec close 100.00 below 10-day avg 100.456); est US$100.70, about US$338.41 (A$521.46) before about US$4.69 fees. Sell SNPS 0.7303 sh at the 23 Dec close (trend exit: 22 Dec close 422.10 below 10-day avg 453.646); est US$420.73, about US$307.26 (A$473.45) before about US$4.53 fees.",
-  "brief": "Stocks (fake, 22 Dec close): A$1,456.28 (US$945.08) vs SPY A$1,545.48 - behind A$89.20. Sold NAVN -7.9%. Selling DNTH + SNPS at today's close (trend exits), then all cash. Fees to date A$28.45.",
-  "money_line": "Cash A$463.44 (US$300.76) | shares A$992.83 | total A$1,456.28 (US$945.08) | fees today A$6.98 | to date A$28.45 (US$18.46)",
-  "fees_to_date": 18.46
+  "pending": "None.",
+  "brief": "Stocks (fake, 23 Dec close): A$1,443.89 (US$942.86) vs SPY A$1,548.29 - behind A$104.40. Sold DNTH +1.2% and SNPS -10.4% (trend exits). All cash; no earnings news to buy. Fees to date A$42.45.",
+  "money_line": "Cash A$1,443.89 (US$942.86) | shares A$0.00 | total A$1,443.89 (US$942.86) | fees today A$14.18 | to date A$42.45 (US$27.72)",
+  "fees_to_date": 27.72
  },
  "snapshots": [
   {
@@ -137,38 +137,31 @@
    "start_aud": 1520.5
   },
   {
-   "date": "2026-12-22",
-   "equity": 945.08,
-   "cash": 300.76,
-   "benchmark": 1002.97,
-   "drawdown_pct": 7.44,
-   "positions": 2,
    "audusd": 0.64897,
-   "equity_aud": 1456.28,
+   "benchmark": 1002.97,
    "benchmark_aud": 1545.48,
+   "cash": 300.76,
+   "date": "2026-12-22",
+   "drawdown_pct": 7.44,
+   "equity": 945.08,
+   "equity_aud": 1456.28,
+   "positions": 2,
+   "start_aud": 1520.5
+  },
+  {
+   "date": "2026-12-23",
+   "equity": 942.86,
+   "cash": 942.86,
+   "benchmark": 1011.03,
+   "drawdown_pct": 7.66,
+   "positions": 0,
+   "audusd": 0.653,
+   "equity_aud": 1443.89,
+   "benchmark_aud": 1548.29,
    "start_aud": 1520.5
   }
  ],
- "positions": [
-  {
-   "ticker": "DNTH",
-   "qty": 3.3606,
-   "avg_cost": 99.5717,
-   "close": 100.0,
-   "value": 336.06,
-   "pnl": 1.44,
-   "catalyst": "biotech"
-  },
-  {
-   "ticker": "SNPS",
-   "qty": 0.7303,
-   "avg_cost": 464.1842,
-   "close": 422.1,
-   "value": 308.26,
-   "pnl": -30.73,
-   "catalyst": "earnings_guidance"
-  }
- ],
+ "positions": [],
  "trades": [
   {
    "brokerage": 3,
@@ -216,25 +209,57 @@
    "value": 329.97
   },
   {
-   "id": "T0004",
-   "date": "2026-12-22",
-   "ticker": "NAVN",
-   "side": "sell",
-   "qty": 9.499,
-   "price": 32.1378,
    "brokerage": 3,
-   "fx_fee": 1.53,
-   "fee": 4.53,
-   "value": 305.28,
-   "reason": "trend exit: last close 31.7900 below 10-day average 31.9020",
-   "order_id": "O0004",
    "catalyst": "earnings_guidance",
-   "pnl": -25.63
+   "date": "2026-12-22",
+   "fee": 4.53,
+   "fx_fee": 1.53,
+   "id": "T0004",
+   "order_id": "O0004",
+   "pnl": -25.63,
+   "price": 32.1378,
+   "qty": 9.499,
+   "reason": "trend exit: last close 31.7900 below 10-day average 31.9020",
+   "side": "sell",
+   "ticker": "NAVN",
+   "value": 305.28
+  },
+  {
+   "id": "T0005",
+   "date": "2026-12-23",
+   "ticker": "DNTH",
+   "side": "sell",
+   "qty": 3.3606,
+   "price": 102.1178,
+   "brokerage": 3,
+   "fx_fee": 1.72,
+   "fee": 4.72,
+   "value": 343.18,
+   "reason": "trend exit: last close 100.0000 below 10-day average 100.4560",
+   "order_id": "O0005",
+   "catalyst": "biotech",
+   "pnl": 3.84
+  },
+  {
+   "id": "T0006",
+   "date": "2026-12-23",
+   "ticker": "SNPS",
+   "side": "sell",
+   "qty": 0.7303,
+   "price": 421.9876,
+   "brokerage": 3,
+   "fx_fee": 1.54,
+   "fee": 4.54,
+   "value": 308.18,
+   "reason": "trend exit: last close 422.1000 below 10-day average 453.6460",
+   "order_id": "O0006",
+   "catalyst": "earnings_guidance",
+   "pnl": -35.36
   }
  ],
  "briefing": {
-  "date": "2026-12-23",
-  "outlook": "Thu 24 Dec: jobless claims 8:30am ET (11:30pm Thu Brisbane); stocks close early at 1pm ET (4am Fri 25 Dec Brisbane); bonds 2pm ET (NYSE; Regards of Wall Street). Fri 25 Dec: US market closed (Christmas). Mon 28 Dec: normal session. Next Fed decision 27 Jan 2027; December jobs report Fri 8 Jan 2027 8:30am ET (11:30pm Fri Brisbane) (Regards of Wall Street). Market swing factors: January rate-hike odds (about 85%, Kalkine) and the China chip-export bill; the Santa Claus rally window runs 24 Dec - 5 Jan.\nOld Faithful will hold no shares after today's close. What would make it buy next: a fresh earnings beat (ideally with raised guidance) where the share is up 5-25% on the day and above its 10-day average. The earnings calendar is nearly empty over the holidays (Finviz 17 Dec: only KB Home this week), so expect Old Faithful to sit in cash for a while, likely until January reporting season (inferred, not checked)."
+  "date": "2026-12-24",
+  "outlook": "Today: US shares close early at 1:00pm ET (4:00am Fri 25 Dec Brisbane).\nFri 25 Dec: US markets closed (Christmas Day).\nMon 28 Dec: first session back, 9:30am ET (12:30am Tue 29 Dec Brisbane). Quiet holiday week; very few earnings reports.\nWed 30 Dec, 2:00pm ET (5:00am Thu 31 Dec Brisbane): minutes of the Fed's 9 Dec meeting (when it raised rates 0.25 pt to 4.00-4.25%) - can move rate-sensitive shares.\nThu 31 Dec: normal stock-market hours (bonds close 2pm ET). Fri 1 Jan: closed (New Year's Day).\nFurther out: December jobs report Fri 8 Jan, 8:30am ET (11:30pm Fri Brisbane); next Fed decision Wed 27 Jan 2027.\nNo Fed decision or CPI release in the next 24 hours (EVENT_RISK = False).\nWhat would make Old Faithful buy next: a fresh earnings beat (best with raised guidance) where the share is up 5-25% on the day and above its 10-day average, with score >= 0.5 and confidence >= 0.6. Likely (inferred, not sourced): few or no such reports until the main earnings season starts in mid-January, so Old Faithful will probably sit in cash. Nothing to sell early - no holdings."
  },
  "ideas": [
   {
