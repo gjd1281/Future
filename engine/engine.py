@@ -1,5 +1,5 @@
 # =============================================================================
-# paper_desk_us/engine.py  —  US SHORT-TERM MOVERS PAPER DESK, engine v5.1.0
+# paper_desk_us/engine.py  —  US SHORT-TERM MOVERS PAPER DESK, engine v5.2.0
 # -----------------------------------------------------------------------------
 # WHAT: the rules engine for Gavin Duffy's FAKE-MONEY US share trial
 #       (US$1,000 start, 9 Dec 2026, 3-month test). It never talks to a broker.
@@ -36,6 +36,12 @@
 #                    share is read from EODHD's own adjusted closes, so there is
 #                    no extra fetch. Every payment is listed in
 #                    state["dividends"]. Buy/sell rules, sizes and fees untouched.
+#   v5.2.0 (29 Dec 2026, Gavin: "Find a free one" / "Yes"): FREE PRICES - all
+#                    prices now come from Yahoo Finance's public chart feed (no
+#                    key, no cost) instead of EODHD, whose paid credit ran out
+#                    on 28 Dec and stopped the run. Only the fetch functions
+#                    changed. It is an unofficial feed: Yahoo can change or
+#                    block it, and then fetches fail and the run stops safely.
 #
 # RULES (all read from state["config"]):
 #   BUY   catalyst on the buy list, today's move +5% to +25% (live vs previous
@@ -51,8 +57,8 @@
 #   COSTS US$3 brokerage + 0.1% slippage + fx_fee_pct of the trade value, per fill.
 #   KILL SWITCH: equity 35% below its peak -> sell everything at next open.
 #
-# PRICES: EODHD via Composio (run_composio_tool must exist in globals — the
-#   daily run exec()s this file inside the workbench). Raw prices for fills,
+# PRICES: Yahoo Finance chart feed over plain HTTPS (v5.2). The daily run
+#   exec()s this file inside the Composio workbench. Raw prices for fills,
 #   adjusted closes for indicators; held shares rescale on splits.
 #   v5.1: dividends are worked out from the same adjusted closes
 #   (dividend_per_share), credited at the ex-date close.
@@ -60,12 +66,16 @@
 #   brokerage and FX fee, so stop/take-profit levels and P&L are net of fees.
 # =============================================================================
 
+import json
 import math
+import time
+import urllib.parse
+import urllib.request
 import datetime as dt
 from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor
 
-ENGINE_VERSION = "5.1.0"
+ENGINE_VERSION = "5.2.0"
 NY = ZoneInfo("America/New_York")
 
 # Config keys added in v5, with their defaults. migrate_config() adds any that
@@ -104,7 +114,7 @@ def _floor_step(q, step):
 
 
 def _num(v):
-    '''EODHD sends "NA" for missing values; turn anything non-numeric into None.'''
+    '''Feeds send "NA" or null for missing values; turn anything non-numeric into None.'''
     try:
         f = float(v)
         return None if math.isnan(f) else f
@@ -165,46 +175,68 @@ def tickers_to_fetch(state, candidates):
     return sorted(s)
 
 
-def _eod_symbol(t):
-    '''Plain US ticker -> EODHD symbol (BRK.B / BRK-B -> BRK-B.US).'''
-    return t.replace(".", "-") + ".US"
+def _yahoo(sym, query):
+    '''NEW in v5.2. One reply from Yahoo's free chart feed: tries its two servers,
+    twice each, with a short wait between. Raises if none of them answer.'''
+    last = None
+    for n, host in enumerate(("query1", "query2", "query1", "query2")):
+        try:
+            url = "https://%s.finance.yahoo.com/v8/finance/chart/%s?%s" % (host, urllib.parse.quote(sym), query)
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                return json.load(r)["chart"]["result"][0]
+        except Exception as ex:
+            last = ex
+            if getattr(ex, "code", None) == 404:         # no such ticker: don't keep asking
+                break
+            time.sleep(1 + n)
+    raise RuntimeError("Yahoo: %s" % last)
+
+
+def _yahoo_day(ts, meta):
+    '''Yahoo's time stamp -> the exchange's own calendar date (YYYY-MM-DD).'''
+    zone = ZoneInfo(meta.get("exchangeTimezoneName") or "America/New_York")
+    return dt.datetime.fromtimestamp(ts, zone).date().isoformat()
 
 
 def fetch_bars(tickers, start, end):
     '''Daily OHLC history for each ticker between start and end (YYYY-MM-DD).
     v5 needs about 260 sessions for the 52-week high, so the run asks for
-    400 calendar days. Returns (bars, errs) as in v4.'''
-    s_y, s_m, s_d = start.split("-")
-    e_y, e_m, e_d = end.split("-")
-    # Yahoo-style months are 0-based ("00" = January)
-    base = {"a": "%02d" % (int(s_m) - 1), "b": s_d, "c": s_y,
-            "d": "%02d" % (int(e_m) - 1), "e": e_d, "f": e_y, "g": "d"}
+    400 calendar days. Returns (bars, errs) as in v4.
+    Yahoo's open/high/low/close are already split-adjusted, but the rest of this
+    engine expects prices AS TRADED on the day (that is how it spots a split),
+    so prices before a split are multiplied back up by the split ratio.'''
+    stamp = lambda d: int(dt.datetime.fromisoformat(d + "T00:00:00+00:00").timestamp())
+    query = "period1=%d&period2=%d&interval=1d&events=div%%2Csplits" % (stamp(start), stamp(end) + 2 * 86400)
 
     def one(t):
         try:
-            res, err = run_composio_tool("EODHD_APIS_GET_EOD_YAHOO_STYLE",
-                                         dict(base, s=_eod_symbol(t)))
-            if err:
-                return t, None, str(err)[:200]
-            rows = (res or {}).get("data", {}).get("details") or []
-            out = []
-            for r in rows:
-                c, a = _num(r.get("close")), _num(r.get("adjusted_close"))
-                if c is None or c <= 0:
+            r = _yahoo(t.replace(".", "-"), query)
+            q = r["indicators"]["quote"][0]
+            adj = r["indicators"]["adjclose"][0]["adjclose"]
+            splits = [(_yahoo_day(s["date"], r["meta"]), s["numerator"] / s["denominator"])
+                      for s in ((r.get("events") or {}).get("splits") or {}).values()]
+            out = {}                                     # keyed by date, so a repeated day can't count twice
+            for i, ts in enumerate(r.get("timestamp") or []):
+                c, a, d = _num(q["close"][i]), _num(adj[i]), _yahoo_day(ts, r["meta"])
+                if c is None or c <= 0 or not start <= d <= end:
                     continue
-                out.append({"date": r["date"], "open": _num(r.get("open")) or c,
-                            "high": _num(r.get("high")) or c, "low": _num(r.get("low")) or c,
-                            "close": c, "adj_close": a if a and a > 0 else c,
-                            "volume": _num(r.get("volume")) or 0.0})
-            out.sort(key=lambda b: b["date"])          # feed arrives newest-first
+                k = 1.0
+                for split_day, ratio in splits:
+                    if d < split_day:
+                        k *= ratio
+                px = lambda f: round((_num(q[f][i]) or c) * k, 6)
+                out[d] = {"date": d, "open": px("open"), "high": px("high"), "low": px("low"),
+                          "close": px("close"), "adj_close": a if a and a > 0 else c,
+                          "volume": _num(q["volume"][i]) or 0.0}
             if not out:
-                return t, None, "no price history from EODHD"
-            return t, out, None
+                return t, None, "no price history from Yahoo"
+            return t, [out[d] for d in sorted(out)], None
         except Exception as ex:                          # never let one ticker kill the run
             return t, None, "fetch error: %s" % ex
 
     bars, errs = {}, {}
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    with ThreadPoolExecutor(max_workers=6) as pool:
         for t, out, err in pool.map(one, tickers):
             if out:
                 bars[t] = out
@@ -228,57 +260,46 @@ def completed_bars(bars, now_iso):
 
 
 def fetch_live(tickers):
-    '''Latest (about 15-minute delayed) quote for each ticker. Unchanged from v4.'''
-    live, errs = {}, {}
-    tickers = list(tickers)
-    for i in range(0, len(tickers), 15):                # 15 symbols per request
-        chunk = tickers[i:i + 15]
-        args = {"symbol": _eod_symbol(chunk[0])}
-        if len(chunk) > 1:
-            args["s"] = ",".join(_eod_symbol(t) for t in chunk[1:])
+    '''Latest Yahoo quote for each ticker, against the last close BEFORE its day.'''
+    def one(t):
         try:
-            res, err = run_composio_tool("EODHD_APIS_GET_REAL_TIME_QUOTE", args)
+            r = _yahoo(t.replace(".", "-"), "range=5d&interval=1d")
+            m, q = r["meta"], r["indicators"]["quote"][0]
+            ts, px = m["regularMarketTime"], _num(m.get("regularMarketPrice"))
+            today = _yahoo_day(ts, m)
+            days = [_yahoo_day(x, m) for x in r["timestamp"]]
+            before = [_num(c) for d, c in zip(days, q["close"]) if d < today and _num(c)]
+            if not px or not before:
+                return t, None, "no live quote"
+            opens = [_num(o) for d, o in zip(days, q["open"]) if d == today]
+            pc = before[-1]
+            return t, {"price": px, "prev_close": pc, "chg_pct": round((px / pc - 1) * 100, 2),
+                       "open": opens[-1] if opens else None, "high": _num(m.get("regularMarketDayHigh")),
+                       "low": _num(m.get("regularMarketDayLow")), "volume": _num(m.get("regularMarketVolume")),
+                       "ts_utc": dt.datetime.fromtimestamp(ts, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}, None
         except Exception as ex:
-            res, err = None, "quote error: %s" % ex
-        if err:
-            for t in chunk:
-                errs[t] = str(err)[:200]
-            continue
-        rows = ((res or {}).get("data") or {}).get("data")   # a {"data": None} reply must not crash the run
-        if isinstance(rows, dict):
-            rows = [rows]
-        by_code = {str(r.get("code", "")).upper(): r for r in rows or [] if isinstance(r, dict)}
-        for t in chunk:
-            r = by_code.get(_eod_symbol(t).upper())
-            px = _num(r.get("close")) if r else None
-            pc = _num(r.get("previousClose")) if r else None
-            if not px or not pc:
-                errs[t] = "no live quote"
-                continue
-            ts = _num(r.get("timestamp"))
-            live[t] = {"price": px, "prev_close": pc,
-                       "chg_pct": round((px / pc - 1) * 100, 2),
-                       "open": _num(r.get("open")), "high": _num(r.get("high")),
-                       "low": _num(r.get("low")), "volume": _num(r.get("volume")),
-                       "ts_utc": dt.datetime.utcfromtimestamp(ts).isoformat() + "Z" if ts else None}
+            return t, None, "quote error: %s" % ex
+
+    live, errs = {}, {}
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        for t, out, err in pool.map(one, list(tickers)):
+            if out:
+                live[t] = out
+            else:
+                errs[t] = err
     return live, errs
 
 
 def fetch_fx(state):
-    '''NEW in v5. Latest AUD/USD rate (US$ per A$1) from EODHD's forex quote.
+    '''Latest AUD/USD rate (US$ per A$1) from Yahoo (v5.2; was EODHD).
     Returns (rate, source_note). On any failure it falls back to the last
     stored rate (or the set-up rate) and says so, so a run never stops for it.'''
     try:
-        res, err = run_composio_tool("EODHD_APIS_GET_REAL_TIME_QUOTE", {"symbol": "AUDUSD.FOREX"})
-        if not err:
-            row = (res or {}).get("data", {}).get("data")
-            if isinstance(row, list):
-                row = row[0] if row else None
-            px = _num((row or {}).get("close"))
-            if px and 0.3 < px < 1.5:                    # sanity range for AUD/USD
-                state["audusd"] = round(px, 5)
-                return state["audusd"], "EODHD AUDUSD.FOREX"
-        why = str(err)[:120] if err else "no usable rate in the reply"
+        px = _num(_yahoo("AUDUSD=X", "range=5d&interval=1d")["meta"].get("regularMarketPrice"))
+        if px and 0.3 < px < 1.5:                        # sanity range for AUD/USD
+            state["audusd"] = round(px, 5)
+            return state["audusd"], "Yahoo AUDUSD=X"
+        why = "no usable rate in the reply"
     except Exception as ex:
         why = "fx error: %s" % ex
     fallback = state.get("audusd") or state["config"].get("start_audusd", 0.65768)
@@ -488,7 +509,7 @@ DIV_MIN, DIV_MAX = 0.0002, 0.10
 
 def dividend_per_share(prev, cur):
     '''NEW in v5.1. Cash dividend per share going ex on cur's date, read from
-    EODHD's adjusted closes. On an ex-date every earlier adjusted close is
+    the adjusted closes. On an ex-date every earlier adjusted close is
     scaled by (1 - dividend / previous close), so with g = adj_close / close:
         dividend = previous close x (1 - g_prev / g_cur)
     Returns 0.0 on a normal day, on a split (handled by _apply_splits) and on

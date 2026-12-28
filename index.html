@@ -11,6 +11,7 @@
   DATA: desks.json = every number on the page, all ten desks, written in one go
         by engine/league.py, so desks always match each other.
         data.json = ideas and the desk's look-ahead text only.
+        run.json  = how the last daily run went; drives the red RUN FAILED box.
         No sign-in, no cookies, no tracking, nothing sent anywhere.
   RULE: data text is set with textContent only (never innerHTML).
 -->
@@ -53,6 +54,10 @@
   h1 { margin: 0; font: 400 26px/1.1 var(--serif); }
   .sub { margin: 0; color: var(--muted); font-size: 13px; }
   .pill { margin-left: auto; font-size: 12px; font-weight: 600; letter-spacing: .06em; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+
+  /* ---- Run alarm: only shown when a daily run failed or never happened ---- */
+  .alarm { margin: 0; padding: 12px 14px; border-radius: 14px; border: 2px solid var(--bad); background: var(--panel); font-size: 15px; }
+  .alarm b { display: block; color: var(--bad); }
 
   /* ---- Balance card: always dark, like a trading terminal ---- */
   .hero { background: #0e1512; color: #e9f2ec; border-radius: 20px; padding: 18px; display: grid; gap: 6px; border: 1px solid #22302a; }  /* border keeps it distinct on a dark phone */
@@ -132,6 +137,8 @@
     <div><h1>Future</h1><p class="sub">13 AI share desks · fake money · A$</p></div>
     <span class="pill" title="Real money is off">PAPER</span>
   </header>
+  <!-- Filled by drawAlarm(); stays hidden while the daily runs are healthy -->
+  <p class="alarm" id="alarm" role="alert" hidden></p>
 
   <!-- ============ BALANCE CARD: all desks on the Desks tab, one desk elsewhere ============ -->
   <section class="hero" aria-label="Balance">
@@ -494,14 +501,31 @@ tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.tab)));
 $('sel').addEventListener('change', (e) => pickDesk(e.target.value));
 
 /* =================================================================
-   LOAD — both files fresh every time (the run updates them daily)
+   RUN ALARM — added 29 Dec 2026 after a run failed and the app looked fine.
+   Two checks: (1) the run itself said it failed; (2) a run was due (10:41am
+   New York, Mon-Fri, plus an hour's grace) and left no word at all. The second
+   one still works when the run dies too early to say anything.
+   ================================================================= */
+function drawAlarm(run) {
+  const ny = new Date().toLocaleString('sv-SE', {timeZone: 'America/New_York'}), due = day(ny);   // 'YYYY-MM-DD HH:MM:SS'
+  if (ny.slice(11, 16) < '11:41') due.setDate(due.getDate() - 1);
+  while (due.getDay() % 6 === 0) due.setDate(due.getDate() - 1);                                  // Sat/Sun: back to Friday
+  const dueOn = due.toLocaleDateString('sv-SE'), missed = run && run.date < dueOn;
+  const title = !run ? '' : run.state === 'failed' ? 'RUN FAILED' : run.state === 'partial' ? 'RUN ONLY PARTLY WORKED' : missed ? 'RUN MISSED' : '';
+  const box = $('alarm'); box.hidden = !title; if (!title) return;
+  const what = title === 'RUN MISSED' ? `Nothing heard from the ${short(dueOn)} run (US date).` : `${short(run.date)} run (US date): ${run.message}`;
+  box.replaceChildren(make('b', title), make('span', `${what} Prices shown are from the ${short(A.league.asof)} US close.`));
+}
+
+/* =================================================================
+   LOAD — all three files fresh every time (the run updates them daily)
    ================================================================= */
 const get = (f) => fetch(f + '?t=' + Date.now(), {cache: 'no-store'}).then((r) => { if (!r.ok) throw new Error(f + ' HTTP ' + r.status); return r.json(); });
-Promise.all([get('desks.json'), get('data.json').catch(() => ({}))]).then(([a, x]) => {
+Promise.all([get('desks.json'), get('data.json').catch(() => ({})), get('run.json').catch(() => null)]).then(([a, x, run]) => {
   A = a; X = x;
   ROWS = A.desks.map(sums).sort((p, q) => (q.vsSpy ?? 0) - (p.vsSpy ?? 0));   // best lead over SPY first (same order as gain for the first ten); equal desks keep their usual order
   A.desks.forEach((d) => { const o = make('option', `${d.name} · ${d.style}`); o.value = d.id; $('sel').append(o); });
-  drawDesks(); drawIdeas(); pickDesk(cur); show(location.hash.replace(/^#(tab-)?/, '') || 'desks');
+  drawDesks(); drawIdeas(); drawAlarm(run); pickDesk(cur); show(location.hash.replace(/^#(tab-)?/, '') || 'desks');
 }).catch((e) => { set('lede', 'Could not load the desks (' + e.message + '). Pull down to refresh.').classList.add('err'); });
 </script>
 </body>
