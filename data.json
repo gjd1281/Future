@@ -1,22 +1,22 @@
 {
- "generated": "2026-12-24T10:45:00-05:00",
+ "generated": "2026-12-29T10:43:46-05:00",
  "status": {
-  "date": "2026-12-23",
+  "date": "2026-12-28",
   "equity": 942.86,
   "cash": 942.86,
-  "benchmark": 1011.03,
+  "benchmark": 1016.72,
   "drawdown_pct": 7.66,
   "positions": 0,
-  "audusd": 0.653,
-  "equity_aud": 1443.89,
-  "benchmark_aud": 1548.29,
+  "audusd": 0.6514,
+  "equity_aud": 1447.44,
+  "benchmark_aud": 1560.82,
   "start_aud": 1520.5,
-  "days": 12,
-  "last_run": "2026-12-24",
+  "days": 13,
+  "last_run": "2026-12-29",
   "kill_switch": false,
   "pending": "None.",
-  "brief": "Stocks (fake, 23 Dec close): A$1,443.89 (US$942.86) vs SPY A$1,548.29 - behind A$104.40. Sold DNTH +1.2% and SNPS -10.4% (trend exits). All cash; no earnings news to buy. Fees to date A$42.45.",
-  "money_line": "Cash A$1,443.89 (US$942.86) | shares A$0.00 | total A$1,443.89 (US$942.86) | fees today A$14.18 | to date A$42.45 (US$27.72)",
+  "brief": "Stocks (fake): A$1,447.44 (US$942.86), all cash, vs SPY A$1,560.82 - behind A$113.38. No trades: no earnings news in year-end week. Engine restored from GitHub (v5.2.0). Fees to date A$42.55.",
+  "money_line": "Cash A$1,447.44 (US$942.86) | shares A$0.00 | total A$1,447.44 (US$942.86) | fees today A$0.00 | to date A$42.55 (US$27.72)",
   "fees_to_date": 27.72
  },
  "snapshots": [
@@ -149,15 +149,27 @@
    "start_aud": 1520.5
   },
   {
+   "audusd": 0.653,
+   "benchmark": 1011.03,
+   "benchmark_aud": 1548.29,
+   "cash": 942.86,
    "date": "2026-12-23",
+   "drawdown_pct": 7.66,
+   "equity": 942.86,
+   "equity_aud": 1443.89,
+   "positions": 0,
+   "start_aud": 1520.5
+  },
+  {
+   "date": "2026-12-28",
    "equity": 942.86,
    "cash": 942.86,
-   "benchmark": 1011.03,
+   "benchmark": 1016.72,
    "drawdown_pct": 7.66,
    "positions": 0,
-   "audusd": 0.653,
-   "equity_aud": 1443.89,
-   "benchmark_aud": 1548.29,
+   "audusd": 0.6514,
+   "equity_aud": 1447.44,
+   "benchmark_aud": 1560.82,
    "start_aud": 1520.5
   }
  ],
@@ -225,41 +237,41 @@
    "value": 305.28
   },
   {
-   "id": "T0005",
-   "date": "2026-12-23",
-   "ticker": "DNTH",
-   "side": "sell",
-   "qty": 3.3606,
-   "price": 102.1178,
    "brokerage": 3,
-   "fx_fee": 1.72,
-   "fee": 4.72,
-   "value": 343.18,
-   "reason": "trend exit: last close 100.0000 below 10-day average 100.4560",
-   "order_id": "O0005",
    "catalyst": "biotech",
-   "pnl": 3.84
+   "date": "2026-12-23",
+   "fee": 4.72,
+   "fx_fee": 1.72,
+   "id": "T0005",
+   "order_id": "O0005",
+   "pnl": 3.84,
+   "price": 102.1178,
+   "qty": 3.3606,
+   "reason": "trend exit: last close 100.0000 below 10-day average 100.4560",
+   "side": "sell",
+   "ticker": "DNTH",
+   "value": 343.18
   },
   {
-   "id": "T0006",
-   "date": "2026-12-23",
-   "ticker": "SNPS",
-   "side": "sell",
-   "qty": 0.7303,
-   "price": 421.9876,
    "brokerage": 3,
-   "fx_fee": 1.54,
-   "fee": 4.54,
-   "value": 308.18,
-   "reason": "trend exit: last close 422.1000 below 10-day average 453.6460",
-   "order_id": "O0006",
    "catalyst": "earnings_guidance",
-   "pnl": -35.36
+   "date": "2026-12-23",
+   "fee": 4.54,
+   "fx_fee": 1.54,
+   "id": "T0006",
+   "order_id": "O0006",
+   "pnl": -35.36,
+   "price": 421.9876,
+   "qty": 0.7303,
+   "reason": "trend exit: last close 422.1000 below 10-day average 453.6460",
+   "side": "sell",
+   "ticker": "SNPS",
+   "value": 308.18
   }
  ],
  "briefing": {
-  "date": "2026-12-24",
-  "outlook": "Today: US shares close early at 1:00pm ET (4:00am Fri 25 Dec Brisbane).\nFri 25 Dec: US markets closed (Christmas Day).\nMon 28 Dec: first session back, 9:30am ET (12:30am Tue 29 Dec Brisbane). Quiet holiday week; very few earnings reports.\nWed 30 Dec, 2:00pm ET (5:00am Thu 31 Dec Brisbane): minutes of the Fed's 9 Dec meeting (when it raised rates 0.25 pt to 4.00-4.25%) - can move rate-sensitive shares.\nThu 31 Dec: normal stock-market hours (bonds close 2pm ET). Fri 1 Jan: closed (New Year's Day).\nFurther out: December jobs report Fri 8 Jan, 8:30am ET (11:30pm Fri Brisbane); next Fed decision Wed 27 Jan 2027.\nNo Fed decision or CPI release in the next 24 hours (EVENT_RISK = False).\nWhat would make Old Faithful buy next: a fresh earnings beat (best with raised guidance) where the share is up 5-25% on the day and above its 10-day average, with score >= 0.5 and confidence >= 0.6. Likely (inferred, not sourced): few or no such reports until the main earnings season starts in mid-January, so Old Faithful will probably sit in cash. Nothing to sell early - no holdings."
+  "date": "2026-12-29",
+  "outlook": "Next 1-3 trading days (thin year-end trading):\n- Wed 30 Dec, 2:00pm ET (Thu 31 Dec, 5:00am Brisbane): Fed minutes from the 8-9 Dec meeting. This is not a rate decision, and no CPI is due in the next 24 hours, so the league ran with no event risk.\n- Thu 31 Dec: last trading day of 2026, closing 4:00pm ET (Fri 1 Jan, 7:00am Brisbane). Fri 1 Jan 2027: US markets closed for New Year's Day.\n- Geopolitics: more Cuba action, or a Chinese reply to the chip export law (rare earths), could move chips, cruise lines and the market.\n- First sizeable 2027 earnings: RPM on Tue 5 Jan before the open; Constellation Brands and Jefferies on Wed 6 Jan after the close (earnings-watcher.com). Jobs report on Fri 8 Jan.\nOld Faithful holds nothing, so there is nothing to sell early. It buys next only on a fresh earnings beat or raised guidance, with the share up 5-25% on the day and above its 10-day average. That is unlikely before the 5-7 Jan reports and mid-January earnings season."
  },
  "ideas": [
   {
