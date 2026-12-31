@@ -1,22 +1,22 @@
 {
- "generated": "2026-12-30T10:43:09-05:00",
+ "generated": "2026-12-31T10:42:59-05:00",
  "status": {
-  "date": "2026-12-29",
+  "date": "2026-12-30",
   "equity": 942.86,
   "cash": 942.86,
-  "benchmark": 1013.55,
+  "benchmark": 1004.4,
   "drawdown_pct": 7.66,
   "positions": 0,
-  "audusd": 0.6485,
-  "equity_aud": 1453.91,
-  "benchmark_aud": 1562.91,
+  "audusd": 0.649,
+  "equity_aud": 1452.79,
+  "benchmark_aud": 1547.62,
   "start_aud": 1520.5,
-  "days": 14,
-  "last_run": "2026-12-30",
+  "days": 15,
+  "last_run": "2026-12-31",
   "kill_switch": false,
   "pending": "None.",
-  "brief": "Stocks (fake): A$1,453.91 (US$942.86), all cash, vs SPY A$1,562.91 - behind A$109.00. No trades: cyber stocks jumped on Gemini code theft, no earnings news. Engine restored from GitHub. Fees to date A$42.74.",
-  "money_line": "Cash A$1,453.91 (US$942.86) | shares A$0.00 | total A$1,453.91 (US$942.86) | fees today A$0.00 | to date A$42.74 (US$27.72)",
+  "brief": "Stocks (fake): A$1,452.79 (US$942.86), all cash, vs SPY A$1,547.62 - behind A$94.83. No trades: copper miners jumped on new tariff, no earnings news. Engine restored from GitHub. Fees to date A$42.71.",
+  "money_line": "Cash A$1,452.79 (US$942.86) | shares A$0.00 | total A$1,452.79 (US$942.86) | fees today A$0.00 | to date A$42.71 (US$27.72)",
   "fees_to_date": 27.72
  },
  "snapshots": [
@@ -173,15 +173,27 @@
    "start_aud": 1520.5
   },
   {
+   "audusd": 0.6485,
+   "benchmark": 1013.55,
+   "benchmark_aud": 1562.91,
+   "cash": 942.86,
    "date": "2026-12-29",
+   "drawdown_pct": 7.66,
+   "equity": 942.86,
+   "equity_aud": 1453.91,
+   "positions": 0,
+   "start_aud": 1520.5
+  },
+  {
+   "date": "2026-12-30",
    "equity": 942.86,
    "cash": 942.86,
-   "benchmark": 1013.55,
+   "benchmark": 1004.4,
    "drawdown_pct": 7.66,
    "positions": 0,
-   "audusd": 0.6485,
-   "equity_aud": 1453.91,
-   "benchmark_aud": 1562.91,
+   "audusd": 0.649,
+   "equity_aud": 1452.79,
+   "benchmark_aud": 1547.62,
    "start_aud": 1520.5
   }
  ],
@@ -282,8 +294,8 @@
   }
  ],
  "briefing": {
-  "date": "2026-12-30",
-  "outlook": "Thu 31 Dec (New Year's Eve): the US share market is expected to trade normal hours, 9:30am-4:00pm ET (12:30am-7:00am Fri 1 Jan Brisbane). That is inferred from the usual NYSE calendar and not re-checked today. Expect thin trading.\nFri 1 Jan 2027: NYSE closed for New Year's Day. The next session after Thursday is Mon 4 Jan, 9:30am ET (12:30am Tue 5 Jan Brisbane).\nNo Fed rate decision or CPI release falls in the next 24 hours, so EVENT_RISK was set to False for the league. Likely next big events (inferred, not checked today): the December jobs report around Fri 8 Jan, and the start of fourth-quarter earnings season with the big banks in mid-January.\nWatch: whether the cybersecurity jump holds, Treasury yields at about 5.08%, and news on Cuba and the cruise lines.\nOld Faithful holds nothing, so there is nothing to sell early. It buys next only on a fresh earnings beat (ideally with raised guidance) where the share is up 5-25% on the day, above its 10-day average, with score >= 0.5 and confidence >= 0.6. Until earnings season starts in mid-January it will probably stay in cash."
+  "date": "2026-12-31",
+  "outlook": "Fri 1 Jan 2027: US markets closed (New Year's Day) - no desk run. The 15% refined-copper tariff starts that day.\nNext run: Mon 4 Jan, 10:41am New York = 1:41am Tue 5 Jan Brisbane.\nComing up (likely dates, worked out from the usual calendar, not confirmed): ISM manufacturing Mon 4 Jan 10:00am NY (1:00am Tue 5 Jan Brisbane); the December jobs report probably Fri 8 Jan 8:30am NY (11:30pm Fri 8 Jan Brisbane), since 1 Jan is a holiday. No Fed rate decision or CPI release in the next 24 hours (so the league's Fed/CPI caution is off today). The Fed minutes say more rate hikes are likely in 2027, and the 10-year yield is at 5.15%.\nRisks: a US strike on Iran (oil up, stocks down); more selling in AI/tech names.\nOld Faithful has nothing to sell. What would make it buy next: a fresh earnings beat (best with raised guidance) where the share jumps 5-25% on the day and is above its 10-day average. Earnings are rare until the big banks report around mid-January, so expect Old Faithful to sit in cash most of next week."
  },
  "ideas": [
   {
